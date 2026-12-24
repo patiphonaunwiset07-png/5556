@@ -1,0 +1,2746 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gift Exchange 2027 - ระบบลงทะเบียน & สุ่มของขวัญ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- QRCode Generator -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- QRCode Scanner (Real Camera) -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Prompt', 'sans-serif'] },
+                    colors: {
+                        brand: { 50: '#fff1f2', 100: '#ffe4e6', 500: '#f43f5e', 600: '#e11d48', 700: '#be123c' }
+                    }
+                }
+            }
+        }
+
+    </script>
+    <style>
+        body { background: linear-gradient(135deg, #fff1f2 0%, #f8fafc 50%, #eff6ff 100%); min-height: 100vh; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.35s ease-out forwards; }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+        .animate-pop-in { animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        #qrcode img, #qrcode canvas, #qrRegPortal img, #qrRegPortal canvas, #qrStaffPortal img, #qrStaffPortal canvas, #posterQrBox img, #posterQrBox canvas { margin: 0 auto; border-radius: 12px; }
+        #reader { border-radius: 16px; overflow: hidden; border: none !important; }
+        /* True Fullscreen Projector Mode */
+        body.is-projector {
+            background: #0f172a !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+        }
+        body.is-projector #topBar,
+        body.is-projector #staffHeader,
+        body.is-projector #staffTabs,
+        body.is-projector #drawHistoryPanel {
+            display: none !important;
+        }
+        .projector-active {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 9999 !important;
+            background: #0f172a !important;
+            padding: 1rem 1.5rem !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: flex-start !important;
+            align-items: center !important;
+            border-radius: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            overflow-y: auto !important;
+        }
+        .projector-active > div {
+            margin: auto 0 !important;
+            width: 100% !important;
+            max-width: 54rem !important;
+        }
+        .projector-active #drawNumberDisplay {
+            font-size: clamp(3.5rem, 11vh, 6rem) !important;
+            margin: 0.25rem 0 !important;
+        }
+        .projector-active #drawGiftPhoto {
+            width: clamp(9rem, 24vh, 13.5rem) !important;
+            height: clamp(9rem, 24vh, 13.5rem) !important;
+        }
+        .projector-active #mcAnnouncementBox {
+            margin-top: 0.75rem !important;
+            padding: 0.75rem 1.25rem !important;
+        }
+        .projector-active #mcAnnouncementText {
+            font-size: clamp(1rem, 2.6vh, 1.4rem) !important;
+        }
+        .projector-active .bg-slate-900.text-white.rounded-3xl {
+            padding: 1.25rem 1.75rem !important;
+            margin-bottom: 0.75rem !important;
+        }
+        /* Print Styles for A4 QR Poster */
+        @media print {
+            @page { size: A4 portrait; margin: 10mm; }
+            body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+            #topBar, main, #editRegModal, #confirmModal, #toast, #posterToolbar, #posterEditBar, #liveDrawOverlay, #handoverModal { display: none !important; }
+            #posterModal {
+                position: static !important;
+                display: block !important;
+                background: none !important;
+                padding: 0 !important;
+                inset: auto !important;
+            }
+            #posterScrollWrap {
+                max-height: none !important;
+                overflow: visible !important;
+                padding: 0 !important;
+                background: none !important;
+            }
+            #posterSheet {
+                box-shadow: none !important;
+                border: 3px solid #e11d48 !important;
+                border-radius: 20px !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-height: 270mm !important;
+                margin: 0 auto !important;
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen w-full flex flex-col p-3 sm:p-5 lg:p-8">
+
+    <!-- Top Bar -->
+    <div id="topBar" class="w-full flex flex-wrap justify-between items-center gap-2 mb-4">
+        <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 text-brand-600 font-semibold text-xs sm:text-sm bg-white/90 backdrop-blur px-3.5 py-2 rounded-full shadow-sm border border-brand-100">
+                <span id="dbStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                <span id="dbStatusText">Gift Exchange 2027</span>
+            </div>
+            <button id="myTicketNavBtn" onclick="openMyLastTicket()" class="hidden items-center gap-1.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold shadow-sm transition-all active:scale-95">
+                <i data-lucide="ticket" class="w-4 h-4"></i>
+                <span>ดูตั๋วของฉัน</span>
+            </button>
+        </div>
+
+        <button onclick="handleStaffButton()" class="flex items-center gap-1.5 text-slate-700 hover:text-brand-600 bg-white/90 backdrop-blur px-4 py-2 rounded-full shadow-sm border border-slate-200 text-xs sm:text-sm font-medium transition-all active:scale-95">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span id="topStaffBtnText">สำหรับสตาฟ</span>
+        </button>
+    </div>
+
+    <main class="w-full flex-1 flex flex-col relative">
+        <!-- Toast Notification -->
+        <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[10050] w-[92%] max-w-md bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transition-all">
+            <i id="toastIcon" data-lucide="info" class="w-5 h-5 text-brand-400 shrink-0"></i>
+            <p id="toastMessage" class="text-sm font-medium"></p>
+        </div>
+
+        <!-- ================= VIEW 1: REGISTRATION FORM ================= -->
+        <section id="formView" class="w-full flex-1 bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-100 overflow-hidden animate-fade-in flex flex-col lg:flex-row">
+            <div class="bg-gradient-to-br from-brand-600 to-rose-500 p-8 sm:p-10 text-white text-center lg:text-left flex flex-col justify-center items-center lg:items-start lg:w-5/12 relative overflow-hidden">
+                <div class="inline-flex items-center justify-center w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl mb-4">
+                    <i data-lucide="gift" class="w-8 h-8 text-white"></i>
+                </div>
+                <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight">ลงทะเบียนของขวัญ</h1>
+                <p class="text-rose-100 text-sm sm:text-base mt-2 max-w-md">กรอกชื่อ ชั้นปี และถ่ายรูปของขวัญเพื่อรับ QR Code ยื่นให้สตาฟสแกนหน้างาน</p>
+                <div class="mt-4 inline-flex items-center gap-1.5 bg-white/15 px-3.5 py-1.5 rounded-full text-xs font-medium text-white">
+                    <i data-lucide="radio" class="w-3.5 h-3.5 animate-pulse"></i> รองรับดูผลสุ่มสดบนมือถือแบบเรียลไทม์
+                </div>
+            </div>
+
+            <form id="registrationForm" onsubmit="handleRegister(event)" class="p-6 sm:p-8 lg:p-12 space-y-5 flex-1 flex flex-col justify-center">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1.5">ชื่อ - นามสกุล / ชื่อเล่น <span class="text-brand-500">*</span></label>
+                        <div class="relative">
+                            <i data-lucide="user" class="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400"></i>
+                            <input type="text" id="fullName" oninput="saveRegDraft()" required placeholder="เช่น บาส (ปฏิภณ)"
+                                class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1.5">ชั้นปี <span class="text-brand-500">*</span></label>
+                        <div class="relative">
+                            <i data-lucide="graduation-cap" class="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400"></i>
+                            <select id="yearLevel" onchange="saveRegDraft()" required
+                                class="w-full pl-10 pr-8 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 appearance-none">
+                                <option value="" disabled selected>เลือกชั้นปี</option>
+                                <option value="ปี 1">ปี 1</option>
+                                <option value="ปี 2">ปี 2</option>
+                                <option value="ปี 3">ปี 3</option>
+                                <option value="ปี 4">ปี 4</option>
+                                <option value="อาจารย์ / ศิษย์เก่า">อาจารย์ / ศิษย์เก่า</option>
+                            </select>
+                            <i data-lucide="chevron-down" class="w-4 h-4 absolute right-3.5 top-3.5 text-slate-400 pointer-events-none"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">รูปถ่ายของขวัญ <span class="text-brand-500">*</span></label>
+                    <label for="giftPhoto" class="block w-full border-2 border-dashed border-slate-300 hover:border-brand-400 bg-slate-50 rounded-2xl p-6 text-center cursor-pointer transition-all">
+                        <input type="file" id="giftPhoto" accept="image/*" capture="environment" class="sr-only" onchange="previewImage(event)">
+                        <div id="uploadPlaceholder" class="flex flex-col items-center py-4">
+                            <div class="w-14 h-14 rounded-full bg-white shadow-sm flex items-center justify-center text-brand-500 mb-3">
+                                <i data-lucide="camera" class="w-7 h-7"></i>
+                            </div>
+                            <p class="text-sm sm:text-base font-medium text-slate-700">แตะเพื่อถ่ายรูปหรือเลือกรูปของขวัญ</p>
+                            <p class="text-xs text-slate-400 mt-1">ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อให้ส่งไว</p>
+                        </div>
+                        <div id="imagePreviewContainer" class="hidden">
+                            <img id="imagePreview" src="" alt="รูปของขวัญ" class="w-full max-h-72 object-contain mx-auto rounded-xl shadow-sm bg-white">
+                            <div class="mt-2 text-xs text-brand-600 font-medium">แตะเพื่อเปลี่ยนรูปภาพ</div>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button id="submitRegBtn" type="submit" class="flex-1 py-4 bg-gradient-to-r from-brand-600 to-rose-500 hover:from-brand-700 hover:to-rose-600 text-white font-semibold rounded-xl shadow-lg shadow-brand-500/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2 text-base">
+                        <span>ยืนยันลงทะเบียน & รับ QR Code</span>
+                        <i data-lucide="qr-code" class="w-5 h-5"></i>
+                    </button>
+                    <button type="button" onclick="confirmClearRegForm()" class="py-4 px-5 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 border border-slate-200 text-slate-600 font-semibold rounded-xl transition-all active:scale-[0.98] flex items-center justify-center gap-2 text-sm">
+                        <i data-lucide="eraser" class="w-4 h-4"></i>
+                        <span>ล้างข้อมูล</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- ================= VIEW 2: E-TICKET ================= -->
+        <section id="ticketView" class="hidden w-full flex-1 animate-fade-in">
+            <div class="w-full h-full bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden flex flex-col">
+                <div id="ticketHeader" class="bg-amber-500 p-6 text-white text-center transition-colors">
+                    <div class="inline-flex items-center justify-center w-12 h-12 bg-white/20 backdrop-blur rounded-full mb-2">
+                        <i id="ticketHeaderIcon" data-lucide="qr-code" class="w-6 h-6"></i>
+                    </div>
+                    <h2 id="ticketHeaderTitle" class="text-2xl font-bold">ลงทะเบียนสำเร็จ!</h2>
+                    <p id="ticketHeaderSub" class="text-amber-50 text-xs sm:text-sm mt-1">ยื่น QR Code นี้ให้สตาฟสแกนเพื่อรับเลขสุ่ม</p>
+                </div>
+
+                <div class="p-6 sm:p-10 flex-1 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                    <div class="text-center">
+                        <div class="bg-white p-4 rounded-2xl inline-block border-2 border-slate-100 shadow-sm mb-3">
+                            <div id="qrcode"></div>
+                        </div>
+                        <p class="text-sm text-slate-400 mb-3">รหัสอ้างอิง: <span id="ticketRefId" class="font-bold text-slate-800">-</span></p>
+                        <button onclick="downloadQrCode()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all active:scale-95">
+                            <i data-lucide="download" class="w-4 h-4"></i> บันทึกรูป QR Code
+                        </button>
+                        <div class="mt-3">
+                            <div id="statusBadge" class="inline-flex items-center gap-1.5 bg-amber-50 text-amber-700 border border-amber-200 px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium">
+                                <i data-lucide="clock" class="w-4 h-4"></i>
+                                <span>รอสตาฟสแกนรับของเพื่อออกเลขสุ่ม</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div id="luckyNumberSection" class="hidden p-6 bg-emerald-50 border-2 border-emerald-200 rounded-2xl text-center">
+                            <p class="text-sm font-semibold text-emerald-700">หมายเลขสุ่มของขวัญของคุณ</p>
+                            <div id="ticketLuckyNumber" class="text-6xl font-extrabold text-emerald-600 tracking-widest my-2">---</div>
+                            <p id="ticketVerifiedBy" class="text-xs text-emerald-600">✓ สแกนรับของขวัญแล้ว</p>
+                        </div>
+
+                        <div id="myReceivedGiftSection" class="hidden p-5 bg-gradient-to-br from-indigo-50 to-purple-50 border-2 border-indigo-200 rounded-2xl text-center space-y-2 animate-pop-in">
+                            <div class="inline-flex items-center gap-1.5 bg-indigo-600 text-white px-3 py-1 rounded-full text-xs font-bold">
+                                <i data-lucide="gift" class="w-3.5 h-3.5"></i> ของขวัญที่คุณได้รับ!
+                            </div>
+                            <div id="myReceivedGiftNumber" class="text-4xl font-extrabold text-indigo-700 font-mono">#---</div>
+                            <img id="myReceivedGiftPhoto" src="" alt="ของขวัญที่ได้รับ" class="w-32 h-32 object-cover rounded-2xl border-2 border-indigo-200 shadow-sm mx-auto bg-white">
+                            <div id="myReceivedGiftOwner" class="text-sm font-bold text-slate-800">จาก: -</div>
+                        </div>
+
+                        <div id="ticketLiveStatusBox" class="p-3.5 bg-blue-50 border border-blue-200 rounded-2xl flex items-center gap-2.5 text-xs text-blue-700">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse shrink-0"></span>
+                            <span>เปิดหน้านี้ค้างไว้เพื่อชมผลการสุ่มของขวัญแบบ <strong>เรียลไทม์</strong></span>
+                        </div>
+
+                        <div class="p-4 flex items-center gap-4 bg-slate-50 rounded-2xl border border-slate-100">
+                            <img id="ticketPhoto" src="" alt="ของขวัญ" class="w-20 h-20 rounded-xl object-cover border border-slate-200 shrink-0 bg-white">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-slate-800 text-lg truncate" id="ticketName">-</div>
+                                <div class="text-slate-600 text-sm" id="ticketYear">-</div>
+                                <div class="text-slate-400 text-xs mt-1" id="ticketTime">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 sm:p-5 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row gap-3">
+                    <button onclick="refreshCurrentTicket()" class="flex-1 py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 transition-all">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i> เช็คสถานะเลขสุ่ม
+                    </button>
+                    <button onclick="backToForm()" class="py-3 px-6 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium rounded-xl text-sm">
+                        ลงทะเบียนใหม่
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= VIEW 3: STAFF LOGIN ================= -->
+        <section id="staffLoginView" class="hidden w-full flex-1 flex items-center justify-center animate-fade-in">
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-8 text-center">
+                <div class="w-16 h-16 bg-slate-900 text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+                    <i data-lucide="lock" class="w-8 h-8"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-800">เข้าสู่ระบบสตาฟ</h2>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1 mb-6">กรุณากรอกรหัส PIN เพื่อเข้าใช้งาน</p>
+
+                <form onsubmit="handleStaffLogin(event)" class="space-y-4">
+                    <input type="password" id="staffPasswordInput" inputmode="numeric" required placeholder="••••"
+                        class="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-center text-2xl tracking-[0.5em] font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                    <button type="submit" class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl transition-all active:scale-95">
+                        เข้าสู่ระบบ
+                    </button>
+                </form>
+
+                <button onclick="backToForm()" class="mt-5 text-sm text-slate-400 hover:text-slate-600">กลับหน้าลงทะเบียน</button>
+            </div>
+        </section>
+
+        <!-- ================= VIEW 4: STAFF DASHBOARD ================= -->
+        <section id="staffView" class="hidden w-full flex-1 animate-fade-in">
+            <div class="w-full h-full bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden flex flex-col">
+                <!-- Staff Header -->
+                <div id="staffHeader" class="bg-slate-900 p-4 sm:p-6 text-white flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold flex items-center gap-2">
+                            <i data-lucide="layout-dashboard" class="w-5 h-5 text-brand-400"></i>
+                            แดชบอร์ดสตาฟ
+                        </h2>
+                        <p class="text-slate-400 text-xs mt-0.5">
+                            ผู้ใช้งาน: <span id="activeStaffName" class="text-emerald-400 font-semibold">-</span>
+                            <span id="activeStaffRoleBadge" class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white">-</span>
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="exportCsvBtn" onclick="exportToCSV()" class="hidden text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 rounded-xl transition-all items-center gap-1.5">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> ส่งออก CSV
+                        </button>
+                        <button onclick="confirmLogoutStaff()" class="text-xs sm:text-sm bg-white/10 hover:bg-white/20 px-4 py-2 rounded-xl transition-all">ออกจากระบบ</button>
+                    </div>
+                </div>
+
+                <!-- Tabs -->
+                <div id="staffTabs" class="flex border-b border-slate-200 bg-slate-50 p-2 gap-1.5 overflow-x-auto">
+                    <button id="tabListBtn" onclick="switchStaffTab('list')" class="flex-1 min-w-[90px] py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-800 shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <i data-lucide="scan-line" class="w-4 h-4"></i> <span>สแกน & รายชื่อ</span>
+                    </button>
+                    <button id="tabDrawBtn" onclick="switchStaffTab('draw')" class="flex-1 min-w-[90px] py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-500 flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <i data-lucide="dices" class="w-4 h-4"></i> <span>สุ่มของขวัญ</span>
+                    </button>
+                    <button id="tabSummaryBtn" onclick="switchStaffTab('summary')" class="flex-1 min-w-[90px] py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-500 flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i> <span>สรุปยอด</span>
+                    </button>
+                    <button id="tabStaffBtn" onclick="switchStaffTab('staff')" class="hidden flex-1 min-w-[90px] py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-500 items-center justify-center gap-1.5 whitespace-nowrap">
+                        <i data-lucide="users" class="w-4 h-4"></i> <span>สตาฟ & QR</span>
+                    </button>
+                </div>
+
+                <!-- TAB 1: SCAN & LIST -->
+                <div id="staffTabList" class="p-4 sm:p-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="p-4 bg-brand-50 border border-brand-100 rounded-2xl">
+                            <div class="flex items-center justify-between mb-2.5">
+                                <span class="text-sm font-semibold text-brand-700 flex items-center gap-1.5">
+                                    <i data-lucide="camera" class="w-4 h-4"></i> สแกน QR รับของขวัญ
+                                </span>
+                                <button id="toggleScanBtn" onclick="toggleQrScanner()" class="text-xs font-semibold bg-brand-600 text-white px-3.5 py-1.5 rounded-lg active:scale-95">
+                                    เปิดกล้องสแกน
+                                </button>
+                            </div>
+                            <label class="flex items-center gap-2 text-xs text-slate-600 mb-3 cursor-pointer select-none">
+                                <input type="checkbox" id="continuousScanToggle" checked class="w-4 h-4 accent-brand-600 rounded">
+                                <span>โหมดสแกนต่อเนื่อง + เสียงติ๊ง</span>
+                            </label>
+                            <div id="reader" class="hidden mb-3 bg-black"></div>
+                            <div class="flex gap-2">
+                                <input type="text" id="scanCodeInput" placeholder="หรือพิมพ์รหัส เช่น REG-001"
+                                    class="flex-1 px-3 py-2.5 bg-white border border-brand-200 rounded-xl text-xs sm:text-sm font-medium uppercase focus:outline-none">
+                                <button onclick="verifyByScanCode()" class="px-5 py-2.5 bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-xl active:scale-95">ยืนยัน</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
+                            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100 text-center">
+                                <div id="statTotal" class="text-2xl font-bold text-slate-800">0</div>
+                                <div class="text-[11px] text-slate-500">ลงทะเบียนทั้งหมด</div>
+                            </div>
+                            <div class="bg-emerald-50 p-3 rounded-2xl border border-emerald-100 text-center">
+                                <div id="statVerified" class="text-2xl font-bold text-emerald-600">0</div>
+                                <div class="text-[11px] text-emerald-700">รับของแล้ว</div>
+                            </div>
+                            <div class="bg-amber-50 p-3 rounded-2xl border border-amber-100 text-center">
+                                <div id="statPending" class="text-2xl font-bold text-amber-600">0</div>
+                                <div class="text-[11px] text-amber-700">รอสแกนส่งของ</div>
+                            </div>
+                            <div class="bg-blue-50 p-3 rounded-2xl border border-blue-100 text-center">
+                                <div id="statNotDrawn" class="text-2xl font-bold text-blue-600">0</div>
+                                <div class="text-[11px] text-blue-700">ยังไม่ถูกสุ่ม</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 flex flex-col">
+                        <div class="flex flex-col sm:flex-row gap-2 mb-3">
+                            <div class="relative flex-1">
+                                <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3 text-slate-400"></i>
+                                <input type="text" id="searchInput" oninput="renderStaffDashboard()" placeholder="ค้นหาชื่อ / ชั้นปี / รหัส / เลขสุ่ม..."
+                                    class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none">
+                            </div>
+                            <div class="flex gap-1 bg-slate-100 p-1 rounded-xl shrink-0 overflow-x-auto">
+                                <button onclick="setStatusFilter('all')" id="filterAllBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-sm whitespace-nowrap">ทั้งหมด</button>
+                                <button onclick="setStatusFilter('verified')" id="filterVerifiedBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 whitespace-nowrap">รับแล้ว</button>
+                                <button onclick="setStatusFilter('pending')" id="filterPendingBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 whitespace-nowrap">รอสแกน</button>
+                                <button onclick="setStatusFilter('notdrawn')" id="filterNotdrawnBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 whitespace-nowrap">ยังไม่ถูกจับ</button>
+                            </div>
+                        </div>
+
+                        <div id="staffListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-2.5 max-h-[60vh] overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: LUCKY DRAW (Gift Mode + Special Prize Mode + Live Broadcast + Anti-Self-Draw) -->
+                <div id="staffTabDraw" class="hidden p-4 sm:p-8 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <div id="drawStageBox" class="lg:col-span-7 text-center w-full transition-all">
+                        <div class="w-full max-w-3xl mx-auto">
+                            <!-- Mode Switcher & Controls -->
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div class="inline-flex bg-slate-100 p-1 rounded-full">
+                                    <button onclick="setDrawMode('gift')" id="drawModeGiftBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-800 shadow-sm transition-all">🎁 สุ่มของขวัญ</button>
+                                    <button onclick="setDrawMode('special')" id="drawModeSpecialBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-500 transition-all">🏆 รางวัลพิเศษ (สุ่มคน)</button>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="toggleBroadcast()" id="broadcastToggleBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-full text-xs font-semibold transition-all active:scale-95">
+                                        <span id="broadcastDot" class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                                        <span id="broadcastText">ยิงสดเข้ามือถือ: เปิด</span>
+                                    </button>
+                                    <button onclick="toggleSound()" id="soundToggleBtn" title="เปิด/ปิดเสียงสุ่ม" class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-xs font-semibold transition-all active:scale-95">
+                                        <i id="soundIcon" data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                                        <span id="soundText" class="hidden sm:inline">เสียงเปิด</span>
+                                    </button>
+                                    <button onclick="toggleProjectorMode()" id="projectorBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-full text-xs font-semibold transition-all active:scale-95 border border-slate-700">
+                                        <i id="projectorBtnIcon" data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                                        <span id="projectorBtnText" class="hidden sm:inline">โปรเจกเตอร์</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Pool Filters & Anti-Self-Draw -->
+                            <div class="flex flex-wrap items-center justify-center sm:justify-between gap-2 mb-4 bg-slate-50 border border-slate-200 p-2.5 rounded-2xl">
+                                <div class="flex items-center gap-2">
+                                    <div class="inline-flex items-center gap-1.5 bg-brand-50 text-brand-600 px-3 py-1 rounded-full text-xs font-semibold">
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                        <span id="drawPoolCount">พร้อมสุ่ม 0 ชิ้น</span>
+                                    </div>
+                                    <select id="drawYearFilter" onchange="updateDrawPool()" class="bg-white border border-slate-200 rounded-full px-3 py-1 text-xs font-medium text-slate-700 focus:outline-none">
+                                        <option value="all">ทุกชั้นปี</option>
+                                        <option value="ปี 1">เฉพาะ ปี 1</option>
+                                        <option value="ปี 2">เฉพาะ ปี 2</option>
+                                        <option value="ปี 3">เฉพาะ ปี 3</option>
+                                        <option value="ปี 4">เฉพาะ ปี 4</option>
+                                        <option value="อาจารย์ / ศิษย์เก่า">เฉพาะ อาจารย์/ศิษย์เก่า</option>
+                                    </select>
+                                </div>
+                                <!-- Anti-Self-Draw selector -->
+                                <div id="currentDrawerBox" class="flex items-center gap-1.5">
+                                    <span class="text-[11px] font-semibold text-slate-600">👤 คนจับ (ผู้ได้รับ):</span>
+                                    <select id="currentDrawerSelect" onchange="updateDrawPool()" class="bg-white border border-slate-300 rounded-full px-3 py-1 text-xs font-medium text-slate-800 max-w-[190px] focus:outline-none focus:border-brand-500">
+                                        <option value="">-- ไม่ระบุ (สุ่มทั้งหมด) --</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Main Display Stage -->
+                            <div class="bg-slate-900 text-white rounded-3xl p-8 sm:p-12 shadow-2xl border border-slate-800 relative overflow-hidden mb-5">
+                                <p id="drawStageLabel" class="text-sm sm:text-base text-slate-400 uppercase tracking-widest mb-2">ได้ของขวัญหมายเลข</p>
+                                <div id="drawNumberDisplay" class="text-7xl sm:text-8xl lg:text-9xl font-extrabold tracking-widest text-brand-400 my-2 font-mono">---</div>
+
+                                <div id="drawGiftPhotoBox" class="hidden mt-4 mb-3 flex justify-center">
+                                    <img id="drawGiftPhoto" src="" alt="รูปของขวัญ" class="w-48 h-48 sm:w-64 sm:h-64 object-cover rounded-2xl border-4 border-white/20 shadow-xl bg-white">
+                                </div>
+
+                                <div id="drawWinnerInfo" class="mt-3 min-h-[56px]">
+                                    <p class="text-sm sm:text-base text-slate-400">กดปุ่มด้านล่างเพื่อเริ่มสุ่ม</p>
+                                </div>
+
+                                <!-- MC Announcement Banner (Big & Clear for Host) -->
+                                <div id="mcAnnouncementBox" class="hidden mt-5 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-rose-500/20 to-emerald-500/20 border-2 border-amber-400/50 text-center animate-pop-in">
+                                    <div class="text-xs font-bold uppercase tracking-widest text-amber-300 mb-1">📣 บทประกาศสำหรับพิธีกร</div>
+                                    <div id="mcAnnouncementText" class="text-lg sm:text-2xl font-extrabold text-white leading-snug"></div>
+                                </div>
+
+                                <!-- Quick Handover Action Button after draw -->
+                                <div id="quickHandoverWrap" class="hidden mt-4">
+                                    <button onclick="openHandoverForLastWinner()" class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm rounded-xl shadow-lg active:scale-95 transition-all">
+                                        <i data-lucide="package-check" class="w-4 h-4"></i>
+                                        <span>บันทึกมอบของขวัญแล้ว</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row gap-3">
+                                <button id="startDrawBtn" onclick="startLuckyDraw()" class="flex-1 py-4 sm:py-5 bg-gradient-to-r from-brand-600 to-rose-500 text-white font-bold text-lg sm:text-xl rounded-2xl shadow-lg shadow-brand-500/30 active:scale-95 flex items-center justify-center gap-2">
+                                    <i data-lucide="dices" class="w-6 h-6"></i>
+                                    <span id="startDrawBtnText">สุ่มของขวัญ!</span>
+                                </button>
+                                <button id="autoMatchBtn" onclick="autoMatchAllGifts()" class="hidden py-4 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-2xl shadow-lg shadow-indigo-500/20 transition-all active:scale-95 items-center justify-center gap-2">
+                                    <i data-lucide="zap" class="w-4 h-4"></i>
+                                    <span>สุ่มแจกทุกคนพร้อมกัน</span>
+                                </button>
+                                <button id="resetDrawBtn" onclick="resetLuckyDraw()" class="hidden py-4 px-5 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 border border-slate-200 text-slate-600 font-semibold text-sm rounded-2xl transition-all active:scale-95 items-center justify-center gap-2">
+                                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                    <span>รีเซ็ตการสุ่ม</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="drawHistoryPanel" class="lg:col-span-5 text-left bg-slate-50 p-4 sm:p-5 rounded-3xl border border-slate-100">
+                        <div class="flex items-center justify-between mb-3">
+                            <p id="drawHistoryTitle" class="text-sm font-semibold text-slate-700">ประวัติการจับของขวัญ</p>
+                            <span class="text-[11px] text-slate-400">เรียงล่าสุดอยู่บนสุด</span>
+                        </div>
+                        <div id="drawHistoryList" class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+                            <p class="text-xs text-slate-400 text-center py-6">ยังไม่มีการสุ่มของขวัญ</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: SUMMARY REPORT -->
+                <div id="staffTabSummary" class="hidden p-4 sm:p-6 flex-1 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800">สรุปภาพรวมกิจกรรมจับของขวัญ</h3>
+                            <p class="text-xs text-slate-500">ข้อมูลอัปเดตอัตโนมัติแบบเรียลไทม์ ใช้แนบสรุปโครงการได้ทันที</p>
+                        </div>
+                        <button onclick="exportToCSV()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm active:scale-95">
+                            <i data-lucide="download" class="w-4 h-4"></i> ส่งออกรายงาน CSV
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center">
+                            <div id="sumTotal" class="text-3xl font-extrabold text-slate-800">0</div>
+                            <div class="text-xs text-slate-500 mt-1">ลงทะเบียนทั้งหมด</div>
+                        </div>
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center">
+                            <div id="sumVerified" class="text-3xl font-extrabold text-emerald-600">0</div>
+                            <div class="text-xs text-emerald-700 mt-1">ส่งของขวัญแล้ว</div>
+                        </div>
+                        <div class="bg-brand-50 border border-brand-200 rounded-2xl p-4 text-center">
+                            <div id="sumDrawn" class="text-3xl font-extrabold text-brand-600">0</div>
+                            <div class="text-xs text-brand-700 mt-1">จับรางวัลไปแล้ว</div>
+                        </div>
+                        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-center">
+                            <div id="sumHandedOver" class="text-3xl font-extrabold text-blue-600">0</div>
+                            <div class="text-xs text-blue-700 mt-1">บันทึกมอบของแล้ว</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white border border-slate-200 rounded-2xl p-5">
+                            <h4 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+                                <i data-lucide="pie-chart" class="w-4 h-4 text-brand-600"></i> แยกตามชั้นปี
+                            </h4>
+                            <div id="summaryYearBreakdown" class="space-y-3"></div>
+                        </div>
+
+                        <div class="bg-white border border-slate-200 rounded-2xl p-5">
+                            <h4 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+                                <i data-lucide="repeat" class="w-4 h-4 text-emerald-600"></i> รายการจับคู่ของขวัญล่าสุด
+                            </h4>
+                            <div id="summaryPairingsList" class="space-y-2 max-h-[300px] overflow-y-auto pr-1"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: ADMIN STAFF MANAGEMENT & PORTAL QR CODES -->
+                <div id="staffTabManage" class="hidden p-4 sm:p-6 flex-1 space-y-6">
+                    <!-- QR Codes Portal Section -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-gradient-to-br from-rose-50 to-white border border-rose-200 rounded-2xl p-5 flex flex-col sm:flex-row items-center gap-5">
+                            <div class="bg-white p-3 rounded-2xl border border-rose-100 shadow-sm shrink-0">
+                                <div id="qrRegPortal"></div>
+                            </div>
+                            <div class="text-center sm:text-left space-y-2">
+                                <div class="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 bg-brand-100 px-2.5 py-1 rounded-full">
+                                    <i data-lucide="users" class="w-3.5 h-3.5"></i> สำหรับผู้ร่วมงาน
+                                </div>
+                                <h3 class="text-base font-bold text-slate-800">QR Code หน้าลงทะเบียน</h3>
+                                <p class="text-xs text-slate-500">แปะหน้าห้อง 28403-1 ให้น้องๆ และอาจารย์สแกนส่งรูปของขวัญ</p>
+                                <div class="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
+                                    <button onclick="downloadPortalQr('qrRegPortal', 'QR-ลงทะเบียนของขวัญ.png')" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-all active:scale-95">
+                                        <i data-lucide="download" class="w-3.5 h-3.5"></i> โหลดรูป QR
+                                    </button>
+                                    <button onclick="openPosterModal('reg')" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-all active:scale-95">
+                                        <i data-lucide="printer" class="w-3.5 h-3.5"></i> พิมพ์ใบปะหน้า A4
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-gradient-to-br from-slate-100 to-white border border-slate-300 rounded-2xl p-5 flex flex-col sm:flex-row items-center gap-5">
+                            <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm shrink-0">
+                                <div id="qrStaffPortal"></div>
+                            </div>
+                            <div class="text-center sm:text-left space-y-2">
+                                <div class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-200 px-2.5 py-1 rounded-full">
+                                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> สำหรับสตาฟ
+                                </div>
+                                <h3 class="text-base font-bold text-slate-800">QR Code หน้าสตาฟ</h3>
+                                <p class="text-xs text-slate-500">สแกนแล้วเปิดเข้าหน้าล็อกอินสตาฟโดยตรง</p>
+                                <div class="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
+                                    <button onclick="downloadPortalQr('qrStaffPortal', 'QR-เข้าสู่ระบบสตาฟ.png')" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-xl transition-all active:scale-95">
+                                        <i data-lucide="download" class="w-3.5 h-3.5"></i> โหลดรูป QR
+                                    </button>
+                                    <button onclick="openPosterModal('staff')" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl shadow-sm transition-all active:scale-95">
+                                        <i data-lucide="printer" class="w-3.5 h-3.5"></i> พิมพ์ใบปะหน้า A4
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                        <div class="lg:col-span-5 space-y-4">
+                            <!-- Add / Edit Staff Form -->
+                            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5">
+                                <h3 id="staffFormTitle" class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+                                    <i data-lucide="user-plus" class="w-4 h-4 text-brand-600"></i> เพิ่มสตาฟใหม่
+                                </h3>
+                                <form id="staffManageForm" onsubmit="handleSaveStaff(event)" class="space-y-3">
+                                    <input type="hidden" id="editStaffId">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อสตาฟ</label>
+                                        <input type="text" id="staffNameInput" required placeholder="เช่น สตาฟมายด์"
+                                            class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-brand-500">
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">รหัส PIN (ตัวเลข)</label>
+                                            <input type="text" id="staffPinInput" required inputmode="numeric" placeholder="เช่น 5555"
+                                                class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold focus:outline-none focus:border-brand-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">สิทธิ์การใช้งาน</label>
+                                            <select id="staffRoleInput" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-brand-500">
+                                                <option value="staff">STAFF (สแกน/สุ่ม)</option>
+                                                <option value="admin">ADMIN (จัดการได้หมด)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="flex gap-2 pt-1">
+                                        <button type="submit" id="saveStaffBtn" class="flex-1 py-2.5 bg-slate-900 hover:bg-brand-600 text-white text-sm font-semibold rounded-xl transition-all active:scale-95">
+                                            บันทึกสตาฟ
+                                        </button>
+                                        <button type="button" id="cancelEditStaffBtn" onclick="resetStaffForm()" class="hidden px-4 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-medium rounded-xl">
+                                            ยกเลิก
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <!-- Test Data Generator -->
+                            <div class="bg-blue-50 border border-blue-200 rounded-2xl p-5">
+                                <h3 class="text-sm font-bold text-blue-800 mb-1 flex items-center gap-1.5">
+                                    <i data-lucide="flask-conical" class="w-4 h-4"></i> ข้อมูลทดลองสำหรับเทสระบบ
+                                </h3>
+                                <p class="text-xs text-blue-700/80 mb-3">สร้างรายชื่อจำลอง 50 คน เพื่อทดสอบระบบสุ่มและค้นหา</p>
+                                <button id="seedMockBtn" onclick="seedMockData(50)" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition-all active:scale-95 flex items-center justify-center gap-2">
+                                    <i data-lucide="users" class="w-4 h-4"></i>
+                                    <span>เพิ่มข้อมูลทดลอง 50 คน</span>
+                                </button>
+                            </div>
+
+                            <!-- Danger Zone -->
+                            <div class="bg-rose-50 border border-rose-200 rounded-2xl p-5">
+                                <h3 class="text-sm font-bold text-rose-700 mb-1 flex items-center gap-1.5">
+                                    <i data-lucide="alert-triangle" class="w-4 h-4"></i> โซนอันตราย (ล้างข้อมูล)
+                                </h3>
+                                <p class="text-xs text-rose-600/80 mb-3">ใช้สำหรับล้างข้อมูลทดสอบทั้งหมดก่อนเริ่มงานจริง</p>
+                                <div class="space-y-2">
+                                    <button onclick="renumberAllVerified()" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-semibold rounded-xl transition-all active:scale-95">
+                                        เรียงเลขสุ่มใหม่ตั้งแต่ 001 (ไม่เว้นช่องว่าง)
+                                    </button>
+                                    <button onclick="clearAllRegistrations()" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition-all active:scale-95">
+                                        ล้างรายชื่อผู้ลงทะเบียนทั้งหมด
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Staff List -->
+                        <div class="lg:col-span-7">
+                            <div class="flex items-center justify-between mb-3">
+                                <h3 class="text-base font-bold text-slate-800">รายชื่อสตาฟทั้งหมด</h3>
+                                <span id="staffCountBadge" class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">0 คน</span>
+                            </div>
+                            <div id="staffAccountsContainer" class="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL: LIVE BROADCAST OVERLAY (สำหรับมือถือผู้ร่วมกิจกรรม) -->
+    <div id="liveDrawOverlay" class="hidden fixed inset-0 z-[10060] bg-slate-900/95 backdrop-blur-md flex flex-col items-center justify-center p-5 text-white text-center animate-fade-in">
+        <button onclick="closeLiveOverlay()" class="absolute top-5 right-5 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-full text-xs font-semibold transition-all">
+            ปิดหน้าจอสด ✕
+        </button>
+        <div class="inline-flex items-center gap-2 bg-brand-600/90 px-4 py-1.5 rounded-full text-xs font-bold mb-4">
+            <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+            <span id="liveOverlayBadge">ถ่ายทอดสดการสุ่มของขวัญ</span>
+        </div>
+        <p id="liveOverlayLabel" class="text-sm text-slate-400 uppercase tracking-widest mb-1">หมายเลขที่ออก</p>
+        <div id="liveOverlayNumber" class="text-7xl sm:text-8xl font-extrabold font-mono text-brand-400 tracking-widest my-2">---</div>
+        <div id="liveOverlayPhotoBox" class="hidden my-4">
+            <img id="liveOverlayPhoto" src="" alt="ของขวัญ" class="w-48 h-48 sm:w-60 sm:h-60 object-cover rounded-3xl border-4 border-white/20 shadow-2xl mx-auto bg-white">
+        </div>
+        <div id="liveOverlayInfo" class="mt-2 min-h-[64px]"></div>
+        <div id="liveOverlayMineBanner" class="hidden mt-4 px-5 py-3 bg-emerald-500 text-white font-bold rounded-2xl shadow-lg animate-bounce text-sm sm:text-base">
+            🎉 ยินดีด้วย! นี่คือหมายเลขของขวัญของคุณ!
+        </div>
+    </div>
+
+    <!-- MODAL: GIFT HANDOVER TRACKING -->
+    <div id="handoverModal" class="hidden fixed inset-0 z-[10020] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 animate-pop-in">
+            <h3 class="text-lg font-bold text-slate-800 mb-1 flex items-center gap-2">
+                <i data-lucide="package-check" class="w-5 h-5 text-emerald-600"></i> บันทึกผู้ได้รับของขวัญ
+            </h3>
+            <p id="handoverGiftInfo" class="text-xs text-slate-500 mb-4">ของขวัญหมายเลข #---</p>
+            <form onsubmit="handleSaveHandover(event)" class="space-y-3">
+                <input type="hidden" id="handoverRegId">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อคนที่จับได้ / รับของขวัญชิ้นนี้</label>
+                    <input type="text" id="handoverReceiverInput" list="receiverSuggestions" required placeholder="พิมพ์หรือเลือกชื่อผู้รับ..."
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-emerald-500">
+                    <datalist id="receiverSuggestions"></datalist>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="submit" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl">บันทึกมอบของแล้ว</button>
+                    <button type="button" onclick="closeHandoverModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl">ยกเลิก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: PRINTABLE A4 QR POSTER -->
+    <div id="posterModal" class="hidden fixed inset-0 z-[10030] bg-slate-900/75 backdrop-blur-sm flex flex-col items-center justify-center p-3 sm:p-6">
+        <div id="posterToolbar" class="w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 mb-3 bg-white/95 backdrop-blur px-4 py-2.5 rounded-2xl shadow-xl">
+            <div class="flex items-center gap-2 text-sm font-bold text-slate-800">
+                <i data-lucide="file-text" class="w-4 h-4 text-brand-600"></i>
+                <span id="posterModalTitle">ตัวอย่างใบปะหน้า A4</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm active:scale-95">
+                    <i data-lucide="printer" class="w-4 h-4"></i> สั่งพิมพ์ / บันทึก PDF (A4)
+                </button>
+                <button onclick="closePosterModal()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl active:scale-95">
+                    ปิด
+                </button>
+            </div>
+        </div>
+
+        <div id="posterEditBar" class="w-full max-w-[210mm] grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3 bg-white/95 backdrop-blur px-4 py-3 rounded-2xl shadow-lg">
+            <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">📅 วันที่</label>
+                <input type="text" id="posterDateInput" oninput="updatePosterInfo()" value="วันพุธที่ 6 มกราคม 2570"
+                    class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:bg-white focus:outline-none focus:border-brand-500">
+            </div>
+            <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">⏰ เวลา</label>
+                <input type="text" id="posterTimeInput" oninput="updatePosterInfo()" value="13:00 – 16:00 น."
+                    class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:bg-white focus:outline-none focus:border-brand-500">
+            </div>
+            <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">📍 ห้อง / สถานที่</label>
+                <input type="text" id="posterRoomInput" oninput="updatePosterInfo()" value="ห้อง 28403-1"
+                    class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:bg-white focus:outline-none focus:border-brand-500">
+            </div>
+        </div>
+
+        <div id="posterScrollWrap" class="w-full max-h-[82vh] overflow-y-auto flex justify-center pb-4">
+            <div id="posterSheet" class="w-full max-w-[190mm] bg-white border-4 border-brand-500 rounded-3xl shadow-2xl p-8 sm:p-12 text-center flex flex-col justify-between gap-6">
+                <div class="space-y-2">
+                    <div id="posterBadge" class="inline-block bg-brand-100 text-brand-700 px-5 py-1.5 rounded-full text-sm font-bold tracking-wide">
+                        🎉 งานสังสรรค์ปีใหม่ &amp; จับของขวัญ 2570
+                    </div>
+                    <h1 id="posterHeading" class="text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight">
+                        สแกนเพื่อลงทะเบียนของขวัญ
+                    </h1>
+                    <p class="text-base sm:text-lg font-semibold text-brand-600">
+                        สาขาวิชาคอมพิวเตอร์ศึกษา (ค.บ.) มหาวิทยาลัยราชภัฏสุรินทร์
+                    </p>
+                </div>
+
+                <div class="my-2">
+                    <div class="inline-block bg-white p-6 rounded-3xl border-4 border-dashed border-brand-400 shadow-sm">
+                        <div id="posterQrBox" class="flex justify-center"></div>
+                    </div>
+                    <p id="posterSubCaption" class="text-lg sm:text-xl font-bold text-slate-800 mt-4">
+                        📱 เปิดกล้องมือถือสแกนที่นี่ได้เลย!
+                    </p>
+                </div>
+
+                <div id="posterStepsBox" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left bg-rose-50/80 border border-rose-200 rounded-2xl p-5">
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-7 h-7 rounded-full bg-brand-600 text-white font-bold text-sm flex items-center justify-center shrink-0">1</span>
+                        <div>
+                            <div class="font-bold text-slate-800 text-sm">สแกน QR Code</div>
+                            <div class="text-xs text-slate-600">เข้าหน้าเว็บลงทะเบียนของงาน</div>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-7 h-7 rounded-full bg-brand-600 text-white font-bold text-sm flex items-center justify-center shrink-0">2</span>
+                        <div>
+                            <div class="font-bold text-slate-800 text-sm">กรอกข้อมูล &amp; ถ่ายรูป</div>
+                            <div class="text-xs text-slate-600">ใส่ชื่อ ชั้นปี และรูปของขวัญ</div>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-7 h-7 rounded-full bg-brand-600 text-white font-bold text-sm flex items-center justify-center shrink-0">3</span>
+                        <div>
+                            <div class="font-bold text-slate-800 text-sm">ยื่นตั๋วให้สตาฟ</div>
+                            <div class="text-xs text-slate-600">สแกนรับหมายเลขสุ่มจับรางวัล</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t-2 border-slate-100 pt-5 space-y-1.5 text-slate-700">
+                    <div id="posterFooterInfo" class="text-base sm:text-lg font-bold">
+                        📅 วันพุธที่ 6 มกราคม 2570 &nbsp;|&nbsp; ⏰ 13:00 – 16:00 น. &nbsp;|&nbsp; 📍 ห้อง 28403-1
+                    </div>
+                    <div id="posterRuleText" class="text-sm font-medium text-brand-600">
+                        🎁 งบประมาณจับของขวัญ 100 บาท (ไม่รวมค่าห่อ)
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: EDIT REGISTRATION (Admin Only) -->
+    <div id="editRegModal" class="hidden fixed inset-0 z-[10010] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 animate-pop-in">
+            <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                <i data-lucide="edit-3" class="w-5 h-5 text-brand-600"></i> แก้ไขข้อมูลผู้ลงทะเบียน
+            </h3>
+            <form onsubmit="handleSaveEditReg(event)" class="space-y-3">
+                <input type="hidden" id="editRegId">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อ - นามสกุล / ชื่อเล่น</label>
+                    <input type="text" id="editRegName" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ชั้นปี</label>
+                    <select id="editRegYear" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-brand-500">
+                        <option value="ปี 1">ปี 1</option>
+                        <option value="ปี 2">ปี 2</option>
+                        <option value="ปี 3">ปี 3</option>
+                        <option value="ปี 4">ปี 4</option>
+                        <option value="อาจารย์ / ศิษย์เก่า">อาจารย์ / ศิษย์เก่า</option>
+                    </select>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="submit" class="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl">บันทึก</button>
+                    <button type="button" onclick="closeEditRegModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl">ยกเลิก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: TICKET DELETED NOTIFICATION (สำหรับมือถือผู้ร่วมงาน) -->
+    <div id="ticketDeletedModal" class="hidden fixed inset-0 z-[10070] bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 text-center animate-pop-in border-2 border-rose-200">
+            <div class="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="trash-2" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-800 mb-2">รายการของคุณถูกลบแล้ว</h3>
+            <p id="ticketDeletedMessage" class="text-sm text-slate-600 mb-6 leading-relaxed">
+                รายการลงทะเบียนของขวัญของคุณถูกลบโดยสตาฟ กรุณาลงทะเบียนใหม่อีกครั้ง
+            </p>
+            <button onclick="dismissDeletedModal()" class="w-full py-3.5 bg-gradient-to-r from-brand-600 to-rose-500 hover:from-brand-700 hover:to-rose-600 text-white font-semibold rounded-xl shadow-lg shadow-brand-500/25 transition-all active:scale-95">
+                ตกลง • กลับไปลงทะเบียนใหม่
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL: CUSTOM CONFIRM POPUP -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-[10040] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 text-center animate-pop-in">
+            <div id="confirmIconBox" class="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+                <i id="confirmIcon" data-lucide="alert-triangle" class="w-7 h-7"></i>
+            </div>
+            <h3 id="confirmTitle" class="text-lg font-bold text-slate-800 mb-1.5">ยืนยันการทำรายการ</h3>
+            <p id="confirmMessage" class="text-sm text-slate-500 mb-6 whitespace-pre-line">คุณแน่ใจหรือไม่?</p>
+            <div class="flex gap-2.5">
+                <button id="confirmCancelBtn" type="button" class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition-all active:scale-95">
+                    ยกเลิก
+                </button>
+                <button id="confirmOkBtn" type="button" class="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl text-sm shadow-lg shadow-rose-500/20 transition-all active:scale-95">
+                    ยืนยัน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. ตั้งค่าฐานข้อมูล SUPABASE
+        // ============================================================
+        const SUPABASE_URL = '';
+        const SUPABASE_ANON_KEY = '';
+
+        const DEFAULT_STAFF = [
+            { id: 'local-1', name: 'สตาฟบาส', pin: '1111', role: 'admin' },
+            { id: 'local-2', name: 'สตาฟคนที่ 2', pin: '2222', role: 'staff' },
+            { id: 'local-3', name: 'สตาฟคนที่ 3', pin: '3333', role: 'staff' },
+            { id: 'local-4', name: 'สตาฟคนที่ 4', pin: '4444', role: 'staff' }
+        ];
+
+        // ============================================================
+        // 2. ตัวแปรระบบ
+        // ============================================================
+        const useSupabase = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+        const supabaseClient = useSupabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+        let realtimeChannel = null;
+
+        let staffList = [...DEFAULT_STAFF];
+        let usingDbStaff = false;
+        let activeStaff = null;
+        let currentTicketId = null;
+        let uploadedPhotoDataUrl = '';
+        let registrations = [];
+        let statusFilter = 'all';
+        let html5QrCode = null;
+        let isScannerRunning = false;
+        let scanCooldown = false;
+        let isProjectorMode = false;
+        let soundEnabled = true;
+
+        // Features state
+        let drawMode = 'gift'; // 'gift' | 'special'
+        let broadcastEnabled = true;
+        let lastWinnerId = null;
+        let drawOrder = JSON.parse(localStorage.getItem('gift_draw_order') || '[]');
+        let specialDrawHistory = JSON.parse(localStorage.getItem('gift_special_history') || '[]');
+        let handoverMap = JSON.parse(localStorage.getItem('gift_handover_map') || '{}');
+
+        function saveHandoverMap() {
+            localStorage.setItem('gift_handover_map', JSON.stringify(handoverMap));
+        }
+
+        // ============================================================
+        // 3. Printable A4 QR Poster Modal
+        // ============================================================
+        function openPosterModal(type = 'reg') {
+            const baseUrl = window.location.origin + window.location.pathname;
+            const targetUrl = type === 'staff' ? `${baseUrl}?mode=staff` : baseUrl;
+
+            const sheet = document.getElementById('posterSheet');
+            const badge = document.getElementById('posterBadge');
+            const heading = document.getElementById('posterHeading');
+            const subCaption = document.getElementById('posterSubCaption');
+            const stepsBox = document.getElementById('posterStepsBox');
+            const ruleText = document.getElementById('posterRuleText');
+            const qrBox = document.getElementById('posterQrBox');
+            const modalTitle = document.getElementById('posterModalTitle');
+
+            qrBox.innerHTML = '';
+            new QRCode(qrBox, { text: targetUrl, width: 280, height: 280, correctLevel: QRCode.CorrectLevel.H });
+
+            if (type === 'staff') {
+                modalTitle.textContent = 'ใบปะหน้า A4 - QR Code สำหรับสตาฟ';
+                sheet.className = 'w-full max-w-[190mm] bg-white border-4 border-slate-800 rounded-3xl shadow-2xl p-8 sm:p-12 text-center flex flex-col justify-between gap-6';
+                badge.className = 'inline-block bg-slate-200 text-slate-800 px-5 py-1.5 rounded-full text-sm font-bold tracking-wide';
+                badge.textContent = '🛡️ เฉพาะสตาฟ / ผู้จัดงาน';
+                heading.textContent = 'QR Code เข้าสู่ระบบสตาฟ';
+                subCaption.textContent = '📱 สแกนเพื่อเปิดหน้าล็อกอินสตาฟโดยตรง';
+                stepsBox.classList.add('hidden');
+                ruleText.textContent = 'ใช้สำหรับสแกน QR ผู้ร่วมงาน ยืนยันรับของขวัญ และสุ่มรางวัลหน้างาน';
+            } else {
+                modalTitle.textContent = 'ใบปะหน้า A4 - QR Code ลงทะเบียนหน้าห้อง 28403-1';
+                sheet.className = 'w-full max-w-[190mm] bg-white border-4 border-brand-500 rounded-3xl shadow-2xl p-8 sm:p-12 text-center flex flex-col justify-between gap-6';
+                badge.className = 'inline-block bg-brand-100 text-brand-700 px-5 py-1.5 rounded-full text-sm font-bold tracking-wide';
+                badge.textContent = '🎉 งานสังสรรค์ปีใหม่ & จับของขวัญ 2570';
+                heading.textContent = 'สแกนเพื่อลงทะเบียนของขวัญ';
+                subCaption.textContent = '📱 เปิดกล้องมือถือสแกนที่นี่ได้เลย!';
+                stepsBox.classList.remove('hidden');
+                ruleText.textContent = '🎁 งบประมาณจับของขวัญ 100 บาท (ไม่รวมค่าห่อ)';
+            }
+
+            const savedPoster = JSON.parse(localStorage.getItem('gift_poster_info') || '{}');
+            if (savedPoster.date) document.getElementById('posterDateInput').value = savedPoster.date;
+            if (savedPoster.time) document.getElementById('posterTimeInput').value = savedPoster.time;
+            if (savedPoster.room) document.getElementById('posterRoomInput').value = savedPoster.room;
+            updatePosterInfo();
+
+            document.getElementById('posterModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function updatePosterInfo() {
+            const date = document.getElementById('posterDateInput').value.trim() || '-';
+            const time = document.getElementById('posterTimeInput').value.trim() || '-';
+            const room = document.getElementById('posterRoomInput').value.trim() || '-';
+            document.getElementById('posterFooterInfo').innerHTML = `📅 ${date} &nbsp;|&nbsp; ⏰ ${time} &nbsp;|&nbsp; 📍 ${room}`;
+            localStorage.setItem('gift_poster_info', JSON.stringify({ date, time, room }));
+        }
+
+        function closePosterModal() { document.getElementById('posterModal').classList.add('hidden'); }
+
+        // ============================================================
+        // 4. Custom Popup Confirm
+        // ============================================================
+        function showConfirmModal({ title = 'ยืนยันการทำรายการ', message = '', confirmText = 'ยืนยัน', cancelText = 'ยกเลิก', type = 'danger' }) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('confirmModal');
+                const iconBox = document.getElementById('confirmIconBox');
+                const icon = document.getElementById('confirmIcon');
+                const okBtn = document.getElementById('confirmOkBtn');
+                const cancelBtn = document.getElementById('confirmCancelBtn');
+
+                document.getElementById('confirmTitle').textContent = title;
+                document.getElementById('confirmMessage').textContent = message;
+                okBtn.textContent = confirmText;
+                cancelBtn.textContent = cancelText;
+
+                if (type === 'danger') {
+                    iconBox.className = 'w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4';
+                    icon.setAttribute('data-lucide', 'alert-triangle');
+                    okBtn.className = 'flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl text-sm shadow-lg shadow-rose-500/20 transition-all active:scale-95';
+                } else if (type === 'primary') {
+                    iconBox.className = 'w-14 h-14 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto mb-4';
+                    icon.setAttribute('data-lucide', 'help-circle');
+                    okBtn.className = 'flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm shadow-lg shadow-blue-500/20 transition-all active:scale-95';
+                } else {
+                    iconBox.className = 'w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-4';
+                    icon.setAttribute('data-lucide', 'info');
+                    okBtn.className = 'flex-1 py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl text-sm transition-all active:scale-95';
+                }
+
+                lucide.createIcons();
+                modal.classList.remove('hidden');
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    okBtn.onclick = null;
+                    cancelBtn.onclick = null;
+                    resolve(result);
+                };
+
+                okBtn.onclick = () => cleanup(true);
+                cancelBtn.onclick = () => cleanup(false);
+            });
+        }
+
+        // ============================================================
+        // 5. ระบบเสียง (Web Audio API) & Confetti
+        // ============================================================
+        let audioCtx = null;
+        function getAudioCtx() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundText').textContent = soundEnabled ? 'เสียงเปิด' : 'ปิดเสียง';
+            document.getElementById('soundIcon').setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+            lucide.createIcons();
+        }
+
+        function playBeep(success = true) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.frequency.value = success ? 1050 : 320;
+                osc.type = success ? 'sine' : 'sawtooth';
+                gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (success ? 0.18 : 0.3));
+                osc.start(ctx.currentTime); osc.stop(ctx.currentTime + (success ? 0.18 : 0.3));
+            } catch (e) {}
+        }
+
+        function playTick(pitch = 620) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(pitch, ctx.currentTime);
+                gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.045);
+                osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.045);
+            } catch (e) {}
+        }
+
+        function playWinFanfare() {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioCtx();
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain); gain.connect(ctx.destination);
+                    osc.type = 'triangle';
+                    const t = ctx.currentTime + i * 0.1;
+                    osc.frequency.setValueAtTime(freq, t);
+                    gain.gain.setValueAtTime(0.18, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+                    osc.start(t); osc.stop(t + 0.45);
+                });
+            } catch (e) {}
+        }
+
+        function fireConfetti() {
+            if (typeof confetti !== 'function') return;
+            confetti({ particleCount: 110, spread: 75, origin: { y: 0.6 }, zIndex: 10070 });
+            setTimeout(() => {
+                confetti({ particleCount: 60, angle: 60, spread: 55, origin: { x: 0 }, zIndex: 10070 });
+                confetti({ particleCount: 60, angle: 120, spread: 55, origin: { x: 1 }, zIndex: 10070 });
+            }, 220);
+        }
+
+        // ============================================================
+        // 6. บันทึกและกู้คืนข้อมูลร่างหน้าลงทะเบียน (Auto-Save Draft)
+        // ============================================================
+        function saveRegDraft() {
+            try {
+                localStorage.setItem('gift_reg_draft', JSON.stringify({
+                    name: document.getElementById('fullName').value,
+                    year: document.getElementById('yearLevel').value,
+                    photo: uploadedPhotoDataUrl
+                }));
+            } catch (e) {
+                localStorage.setItem('gift_reg_draft', JSON.stringify({
+                    name: document.getElementById('fullName').value,
+                    year: document.getElementById('yearLevel').value,
+                    photo: ''
+                }));
+            }
+        }
+
+        function loadRegDraft() {
+            const saved = localStorage.getItem('gift_reg_draft');
+            if (!saved) return;
+            try {
+                const draft = JSON.parse(saved);
+                if (draft.name) document.getElementById('fullName').value = draft.name;
+                if (draft.year) document.getElementById('yearLevel').value = draft.year;
+                if (draft.photo) {
+                    uploadedPhotoDataUrl = draft.photo;
+                    document.getElementById('imagePreview').src = uploadedPhotoDataUrl;
+                    document.getElementById('uploadPlaceholder').classList.add('hidden');
+                    document.getElementById('imagePreviewContainer').classList.remove('hidden');
+                }
+            } catch (e) {}
+        }
+
+        function clearRegForm() {
+            document.getElementById('registrationForm').reset();
+            uploadedPhotoDataUrl = '';
+            document.getElementById('uploadPlaceholder').classList.remove('hidden');
+            document.getElementById('imagePreviewContainer').classList.add('hidden');
+            localStorage.removeItem('gift_reg_draft');
+        }
+
+        async function confirmClearRegForm() {
+            const ok = await showConfirmModal({
+                title: 'ล้างข้อมูลในฟอร์ม?',
+                message: 'ชื่อ ชั้นปี และรูปภาพที่กรอกไว้จะถูกล้างออกทั้งหมด',
+                confirmText: 'ล้างข้อมูล',
+                type: 'warning'
+            });
+            if (!ok) return;
+            clearRegForm();
+            showToast('ล้างข้อมูลเรียบร้อยแล้ว', 'success');
+        }
+
+        // ============================================================
+        // 7. เริ่มต้นระบบ & Realtime Broadcast
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            const dot = document.getElementById('dbStatusDot');
+            const txt = document.getElementById('dbStatusText');
+
+            loadRegDraft();
+
+            if (useSupabase) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+                txt.textContent = 'Online • Realtime';
+                await Promise.all([loadFromSupabase(), loadStaffFromSupabase()]);
+                subscribeRealtime();
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+                txt.textContent = 'Demo Mode (Offline)';
+                loadFromLocal();
+            }
+
+            const savedTicket = localStorage.getItem('my_last_ticket_id');
+            if (savedTicket) {
+                currentTicketId = savedTicket;
+                document.getElementById('myTicketNavBtn').classList.remove('hidden');
+                document.getElementById('myTicketNavBtn').classList.add('flex');
+            }
+
+            const savedStaff = localStorage.getItem('gift_active_staff');
+            if (savedStaff) {
+                try {
+                    const parsed = JSON.parse(savedStaff);
+                    const validStaff = staffList.find(s => String(s.pin) === String(parsed.pin)) || parsed;
+                    if (validStaff) {
+                        applyStaffLoginUI(validStaff, false);
+                        const savedTab = localStorage.getItem('gift_active_staff_tab') || 'list';
+                        switchStaffTab(savedTab);
+                        showView('staffView');
+                        return;
+                    }
+                } catch (e) {}
+            }
+
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('mode') === 'staff') {
+                showView('staffLoginView');
+            }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement && isProjectorMode) exitProjectorUI();
+        });
+
+        async function loadFromSupabase() {
+            const { data, error } = await supabaseClient
+                .from('gift_registrations')
+                .select('*')
+                .order('created_at', { ascending: false });
+            if (!error && data) {
+                registrations = data;
+                updateUIOnDataChange();
+            }
+        }
+
+        async function loadStaffFromSupabase() {
+            const { data, error } = await supabaseClient
+                .from('gift_staff')
+                .select('*')
+                .order('created_at', { ascending: true });
+            if (!error && data && data.length > 0) {
+                staffList = data;
+                usingDbStaff = true;
+            } else {
+                const savedLocal = localStorage.getItem('gift_staff_local');
+                staffList = savedLocal ? JSON.parse(savedLocal) : [...DEFAULT_STAFF];
+                usingDbStaff = false;
+            }
+            if (!document.getElementById('staffTabManage').classList.contains('hidden')) {
+                renderStaffAccounts();
+            }
+        }
+
+        function subscribeRealtime() {
+            realtimeChannel = supabaseClient.channel('gift-channel', {
+                config: { broadcast: { self: false } }
+            });
+
+            realtimeChannel
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'gift_registrations' }, async () => {
+                    await loadFromSupabase();
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'gift_staff' }, async () => {
+                    await loadStaffFromSupabase();
+                })
+                .on('broadcast', { event: 'live_draw' }, ({ payload }) => {
+                    handleIncomingLiveDraw(payload);
+                })
+                .on('broadcast', { event: 'deleted_ticket' }, ({ payload }) => {
+                    handleIncomingDeletedTicket(payload);
+                })
+                .subscribe();
+        }
+
+        function sendLiveBroadcast(payload) {
+            if (!useSupabase || !realtimeChannel || !broadcastEnabled) return;
+            realtimeChannel.send({ type: 'broadcast', event: 'live_draw', payload });
+        }
+
+        function sendDeletedBroadcast(payload) {
+            if (!useSupabase || !realtimeChannel) return;
+            realtimeChannel.send({ type: 'broadcast', event: 'deleted_ticket', payload });
+        }
+
+        function handleIncomingDeletedTicket(payload) {
+            if (activeStaff) return;
+            if (!currentTicketId) return;
+            const isAll = payload && payload.all === true;
+            const isMine = payload && payload.regId && payload.regId === currentTicketId;
+            if (!isAll && !isMine) return;
+
+            const msgEl = document.getElementById('ticketDeletedMessage');
+            if (isAll) {
+                msgEl.textContent = 'สตาฟได้ล้างรายชื่อผู้ลงทะเบียนทั้งหมดแล้ว (เพื่อเริ่มรอบใหม่) กรุณาลงทะเบียนใหม่อีกครั้ง';
+            } else {
+                const label = payload.name ? `"${payload.name}"` : `รหัส ${payload.regId}`;
+                msgEl.textContent = `รายการลงทะเบียนของขวัญของ ${label} ถูกลบโดยสตาฟ กรุณาติดต่อสตาฟหรือลงทะเบียนใหม่อีกครั้ง`;
+            }
+
+            // Clear saved ticket on this device
+            localStorage.removeItem('my_last_ticket_id');
+            currentTicketId = null;
+            const navBtn = document.getElementById('myTicketNavBtn');
+            navBtn.classList.add('hidden');
+            navBtn.classList.remove('flex');
+
+            document.getElementById('liveDrawOverlay').classList.add('hidden');
+            document.getElementById('ticketDeletedModal').classList.remove('hidden');
+            lucide.createIcons();
+            playBeep(false);
+        }
+
+        function dismissDeletedModal() {
+            document.getElementById('ticketDeletedModal').classList.add('hidden');
+            showView('formView');
+        }
+
+        function toggleBroadcast() {
+            broadcastEnabled = !broadcastEnabled;
+            const btn = document.getElementById('broadcastToggleBtn');
+            const dot = document.getElementById('broadcastDot');
+            const txt = document.getElementById('broadcastText');
+            if (broadcastEnabled) {
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-full text-xs font-semibold transition-all active:scale-95';
+                dot.className = 'w-2 h-2 rounded-full bg-white animate-pulse';
+                txt.textContent = 'ยิงสดเข้ามือถือ: เปิด';
+            } else {
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-200 text-slate-600 rounded-full text-xs font-semibold transition-all active:scale-95';
+                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                txt.textContent = 'ยิงสดเข้ามือถือ: ปิด';
+            }
+        }
+
+        function handleIncomingLiveDraw(payload) {
+            // ถ้าเป็นหน้าสตาฟที่กำลังเปิดอยู่ ไม่ต้องเด้งบัง
+            if (activeStaff) return;
+
+            const overlay = document.getElementById('liveDrawOverlay');
+            const badge = document.getElementById('liveOverlayBadge');
+            const label = document.getElementById('liveOverlayLabel');
+            const numEl = document.getElementById('liveOverlayNumber');
+            const photoBox = document.getElementById('liveOverlayPhotoBox');
+            const photoEl = document.getElementById('liveOverlayPhoto');
+            const infoEl = document.getElementById('liveOverlayInfo');
+            const mineBanner = document.getElementById('liveOverlayMineBanner');
+
+            overlay.classList.remove('hidden');
+
+            if (payload.status === 'rolling') {
+                badge.textContent = payload.mode === 'special' ? 'กำลังสุ่มรางวัลพิเศษ!' : 'กำลังสุ่มของขวัญ!';
+                label.textContent = payload.mode === 'special' ? 'กำลังลุ้นผู้โชคดี...' : 'หมายเลขที่กำลังวิ่ง';
+                numEl.textContent = payload.display || '---';
+                photoBox.classList.add('hidden');
+                mineBanner.classList.add('hidden');
+                infoEl.innerHTML = '<p class="text-sm text-brand-300 animate-pulse">ลุ้นไปพร้อมๆ กันเลย!</p>';
+                playTick(payload.pitch || 600);
+            } else if (payload.status === 'winner') {
+                badge.textContent = payload.mode === 'special' ? '🏆 ประกาศผลรางวัลพิเศษ!' : '🎉 ประกาศผลของขวัญ!';
+                label.textContent = payload.mode === 'special' ? 'ผู้โชคดีคือ' : 'ได้ของขวัญหมายเลข';
+                numEl.textContent = payload.display || '---';
+                if (payload.photo && payload.mode === 'gift') {
+                    photoEl.src = payload.photo;
+                    photoBox.classList.remove('hidden');
+                } else {
+                    photoBox.classList.add('hidden');
+                }
+                infoEl.innerHTML = `<div class="text-2xl font-bold text-white">ของขวัญของ: ${payload.name || ''}</div><div class="text-sm text-emerald-400 mt-1">${payload.year || ''}</div>${payload.drawer ? `<div class="mt-2 inline-block px-4 py-1 bg-emerald-500/20 border border-emerald-400/40 rounded-full text-sm font-bold text-emerald-300">🎉 ผู้ได้รับของขวัญ: ${payload.drawer}</div>` : ''}`;
+
+                const isMine = currentTicketId && payload.winnerId === currentTicketId;
+                mineBanner.classList.toggle('hidden', !isMine);
+                playWinFanfare();
+                fireConfetti();
+            } else if (payload.status === 'auto_match' && payload.pairs) {
+                const myMatch = currentTicketId ? payload.pairs.find(p => p.receiverId === currentTicketId) : null;
+                if (myMatch) {
+                    badge.textContent = '🎁 ผลจับของขวัญของคุณมาแล้ว!';
+                    label.textContent = 'คุณได้รับของขวัญหมายเลข';
+                    numEl.textContent = myMatch.giftLuckyNumber || '---';
+                    const localGift = registrations.find(r => r.id === myMatch.giftId);
+                    const photoSrc = myMatch.giftPhoto || (localGift ? localGift.photo : '');
+                    if (photoSrc) {
+                        photoEl.src = photoSrc;
+                        photoBox.classList.remove('hidden');
+                    } else {
+                        photoBox.classList.add('hidden');
+                    }
+                    infoEl.innerHTML = `<div class="text-2xl font-bold text-white">จาก: ${myMatch.giftOwner}</div><div class="text-sm text-emerald-400 mt-1">${myMatch.giftOwnerYear || ''}</div>`;
+                    mineBanner.textContent = '🎉 ยินดีด้วย! เดินไปรับของขวัญหมายเลขนี้ได้เลย';
+                    mineBanner.classList.remove('hidden');
+                    handoverMap[myMatch.giftId] = {
+                        receiver: myMatch.receiverName,
+                        receiverId: myMatch.receiverId,
+                        at: myMatch.at,
+                        by: 'ระบบสุ่มพร้อมกัน'
+                    };
+                    saveHandoverMap();
+                    if (!document.getElementById('ticketView').classList.contains('hidden') && currentTicketId) {
+                        const myReg = registrations.find(r => r.id === currentTicketId);
+                        if (myReg) renderTicketView(myReg);
+                    }
+                    playWinFanfare();
+                    fireConfetti();
+                } else {
+                    badge.textContent = '⚡ ระบบสุ่มแจกทุกคนพร้อมกันแล้ว!';
+                    label.textContent = 'เช็คผลได้ที่หน้าตั๋วของคุณ';
+                    numEl.textContent = 'DONE';
+                    photoBox.classList.add('hidden');
+                    mineBanner.classList.add('hidden');
+                    infoEl.innerHTML = '<div class="text-base text-emerald-300">หากไม่ขึ้นผล ลองกดปุ่ม "เช็คสถานะเลขสุ่ม"</div>';
+                }
+            }
+        }
+
+        function closeLiveOverlay() {
+            document.getElementById('liveDrawOverlay').classList.add('hidden');
+        }
+
+        function loadFromLocal() {
+            const saved = localStorage.getItem('gift_demo_data');
+            registrations = saved ? JSON.parse(saved) : [];
+            const savedStaff = localStorage.getItem('gift_staff_local');
+            staffList = savedStaff ? JSON.parse(savedStaff) : [...DEFAULT_STAFF];
+        }
+
+        function saveToLocal() { localStorage.setItem('gift_demo_data', JSON.stringify(registrations)); }
+        function saveStaffToLocal() { localStorage.setItem('gift_staff_local', JSON.stringify(staffList)); }
+
+        function updateUIOnDataChange() {
+            if (!document.getElementById('staffView').classList.contains('hidden')) {
+                renderStaffDashboard();
+                if (!document.getElementById('staffTabSummary').classList.contains('hidden')) {
+                    renderSummaryTab();
+                }
+            }
+            if (!document.getElementById('ticketView').classList.contains('hidden') && currentTicketId) {
+                const reg = registrations.find(r => r.id === currentTicketId);
+                if (reg) renderTicketView(reg);
+            }
+        }
+
+        // ============================================================
+        // 8. สร้าง QR Code ทางเข้าหน้าลงทะเบียน และหน้าสตาฟ
+        // ============================================================
+        let portalQrGenerated = false;
+        function renderPortalQrCodes() {
+            if (portalQrGenerated) return;
+            const baseUrl = window.location.origin + window.location.pathname;
+            const regEl = document.getElementById('qrRegPortal');
+            const staffEl = document.getElementById('qrStaffPortal');
+            regEl.innerHTML = ''; staffEl.innerHTML = '';
+            new QRCode(regEl, { text: baseUrl, width: 130, height: 130, correctLevel: QRCode.CorrectLevel.H });
+            new QRCode(staffEl, { text: `${baseUrl}?mode=staff`, width: 130, height: 130, correctLevel: QRCode.CorrectLevel.H });
+            portalQrGenerated = true;
+        }
+
+        function downloadPortalQr(containerId, filename) {
+            const box = document.getElementById(containerId);
+            const canvas = box.querySelector('canvas');
+            const img = box.querySelector('img');
+            const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : null);
+            if (!dataUrl) return showToast('ไม่พบรูป QR Code');
+            const a = document.createElement('a');
+            a.href = dataUrl; a.download = filename; a.click();
+            showToast(`ดาวน์โหลด ${filename} เรียบร้อย`, 'success');
+        }
+
+        // ============================================================
+        // 9. Toast Notification
+        // ============================================================
+        let toastTimeout;
+        function showToast(msg, type = 'error') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.className = `fixed top-5 left-1/2 -translate-x-1/2 z-[10050] w-[92%] max-w-md px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transition-all ${type === 'success' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white'}`;
+            icon.setAttribute('data-lucide', type === 'success' ? 'check-circle' : 'alert-circle');
+            lucide.createIcons();
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        // ============================================================
+        // 10. บีบอัดรูปภาพ & ลงทะเบียน & E-Ticket
+        // ============================================================
+        function previewImage(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 600;
+                    let w = img.width, h = img.height;
+                    if (w > h && w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; }
+                    else if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; }
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    uploadedPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.65);
+
+                    document.getElementById('imagePreview').src = uploadedPhotoDataUrl;
+                    document.getElementById('uploadPlaceholder').classList.add('hidden');
+                    document.getElementById('imagePreviewContainer').classList.remove('hidden');
+                    saveRegDraft();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function handleRegister(event) {
+            event.preventDefault();
+            if (!uploadedPhotoDataUrl) return showToast('กรุณาถ่ายรูปหรือเลือกรูปของขวัญก่อนครับ');
+
+            const btn = document.getElementById('submitRegBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span>กำลังบันทึก...</span>';
+
+            const name = document.getElementById('fullName').value.trim();
+            const year = document.getElementById('yearLevel').value;
+            const timeStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
+            const nextNum = String(registrations.length + 1).padStart(3, '0');
+            const randomSuffix = Math.floor(10 + Math.random() * 89);
+            const regId = useSupabase ? `REG-${nextNum}${randomSuffix}` : `REG-${nextNum}`;
+
+            const newReg = {
+                id: regId, name, year, photo: uploadedPhotoDataUrl,
+                time_str: timeStr, verified: false, lucky_number: null,
+                verified_by: null, is_drawn: false
+            };
+
+            if (useSupabase) {
+                const { error } = await supabaseClient.from('gift_registrations').insert([newReg]);
+                if (error) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<span>ยืนยันลงทะเบียน & รับ QR Code</span><i data-lucide="qr-code" class="w-5 h-5"></i>';
+                    lucide.createIcons();
+                    return showToast('บันทึกไม่สำเร็จ: ' + error.message);
+                }
+            } else {
+                registrations.unshift(newReg);
+                saveToLocal();
+            }
+
+            currentTicketId = regId;
+            localStorage.setItem('my_last_ticket_id', regId);
+            document.getElementById('myTicketNavBtn').classList.remove('hidden');
+            document.getElementById('myTicketNavBtn').classList.add('flex');
+
+            clearRegForm();
+            btn.disabled = false;
+            btn.innerHTML = '<span>ยืนยันลงทะเบียน & รับ QR Code</span><i data-lucide="qr-code" class="w-5 h-5"></i>';
+
+            renderTicketView(newReg);
+            showView('ticketView');
+            showToast('ลงทะเบียนสำเร็จ! บันทึกรูป QR ไว้ยื่นให้สตาฟได้เลย', 'success');
+        }
+
+        function openMyLastTicket() {
+            const reg = registrations.find(r => r.id === currentTicketId);
+            if (!reg) return showToast('ไม่พบข้อมูลตั๋วล่าสุดในระบบ (อาจถูกลบแล้ว)');
+            renderTicketView(reg);
+            showView('ticketView');
+        }
+
+        function renderTicketView(reg) {
+            document.getElementById('ticketRefId').textContent = reg.id;
+            document.getElementById('ticketName').textContent = reg.name;
+            document.getElementById('ticketYear').textContent = reg.year;
+            document.getElementById('ticketTime').textContent = `ลงทะเบียนเมื่อ ${reg.time_str}`;
+            document.getElementById('ticketPhoto').src = reg.photo;
+
+            const qrBox = document.getElementById('qrcode');
+            qrBox.innerHTML = '';
+            new QRCode(qrBox, { text: reg.id, width: 170, height: 170, correctLevel: QRCode.CorrectLevel.H });
+
+            const header = document.getElementById('ticketHeader');
+            const luckySec = document.getElementById('luckyNumberSection');
+            const badge = document.getElementById('statusBadge');
+
+            if (reg.verified && reg.lucky_number) {
+                header.className = 'bg-emerald-500 p-6 text-white text-center transition-colors';
+                document.getElementById('ticketHeaderTitle').textContent = 'รับของขวัญเรียบร้อย!';
+                document.getElementById('ticketHeaderSub').textContent = 'คุณได้รับเลขสุ่มของขวัญแล้ว';
+                luckySec.classList.remove('hidden');
+                document.getElementById('ticketLuckyNumber').textContent = reg.lucky_number;
+                document.getElementById('ticketVerifiedBy').textContent = `✓ ยืนยันโดย ${reg.verified_by || 'สตาฟ'}`;
+                badge.classList.add('hidden');
+            } else {
+                header.className = 'bg-amber-500 p-6 text-white text-center transition-colors';
+                document.getElementById('ticketHeaderTitle').textContent = 'ลงทะเบียนสำเร็จ!';
+                document.getElementById('ticketHeaderSub').textContent = 'ยื่น QR Code นี้ให้สตาฟสแกนเพื่อรับเลขสุ่ม';
+                luckySec.classList.add('hidden');
+                badge.classList.remove('hidden');
+            }
+            // Check if this user has received a gift
+            const myGiftBox = document.getElementById('myReceivedGiftSection');
+            const receivedEntry = Object.entries(handoverMap).find(([giftId, info]) => {
+                return info.receiverId === reg.id || info.receiver === reg.name || (info.receiver && info.receiver.startsWith(reg.name + ' ('));
+            });
+            if (receivedEntry) {
+                const giftReg = registrations.find(r => r.id === receivedEntry[0]);
+                if (giftReg) {
+                    document.getElementById('myReceivedGiftNumber').textContent = `#${giftReg.lucky_number || '-'}`;
+                    document.getElementById('myReceivedGiftPhoto').src = giftReg.photo || '';
+                    document.getElementById('myReceivedGiftOwner').textContent = `จาก: ${giftReg.name} (${giftReg.year})`;
+                    myGiftBox.classList.remove('hidden');
+                } else {
+                    myGiftBox.classList.add('hidden');
+                }
+            } else {
+                myGiftBox.classList.add('hidden');
+            }
+
+            lucide.createIcons();
+        }
+
+        function downloadQrCode() {
+            const qrCanvas = document.querySelector('#qrcode canvas');
+            const qrImg = document.querySelector('#qrcode img');
+            const dataUrl = qrCanvas ? qrCanvas.toDataURL('image/png') : (qrImg ? qrImg.src : null);
+            if (!dataUrl) return showToast('ไม่พบรูป QR Code');
+            const a = document.createElement('a');
+            a.href = dataUrl; a.download = `QR-${currentTicketId || 'gift'}.png`; a.click();
+            showToast('ดาวน์โหลดรูป QR Code เรียบร้อย', 'success');
+        }
+
+        async function refreshCurrentTicket() {
+            if (useSupabase) await loadFromSupabase();
+            const reg = registrations.find(r => r.id === currentTicketId);
+            if (reg) {
+                renderTicketView(reg);
+                showToast(reg.verified ? 'ได้รับเลขสุ่มแล้ว!' : 'ยังรอสตาฟสแกนครับ', reg.verified ? 'success' : 'error');
+            }
+        }
+
+        // ============================================================
+        // 11. การเปลี่ยนหน้า & ล็อกอิน/ออกจากระบบสตาฟ
+        // ============================================================
+        function showView(id) {
+            ['formView', 'ticketView', 'staffLoginView', 'staffView'].forEach(v => document.getElementById(v).classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            if (id !== 'staffView') stopQrScanner();
+            lucide.createIcons();
+        }
+
+        function backToForm() { showView('formView'); }
+
+        function handleStaffButton() {
+            if (activeStaff) {
+                renderStaffDashboard();
+                showView('staffView');
+            } else {
+                showView('staffLoginView');
+            }
+        }
+
+        function applyStaffLoginUI(staffObj, showWelcome = true) {
+            activeStaff = staffObj;
+            localStorage.setItem('gift_active_staff', JSON.stringify(activeStaff));
+
+            const isAdmin = activeStaff.role === 'admin';
+            document.getElementById('staffPasswordInput').value = '';
+            document.getElementById('activeStaffName').textContent = activeStaff.name;
+            document.getElementById('activeStaffRoleBadge').textContent = isAdmin ? 'ADMIN' : 'STAFF';
+            document.getElementById('topStaffBtnText').textContent = activeStaff.name;
+
+            document.getElementById('exportCsvBtn').classList.toggle('hidden', !isAdmin);
+            document.getElementById('exportCsvBtn').classList.toggle('flex', isAdmin);
+            document.getElementById('autoMatchBtn').classList.toggle('hidden', !isAdmin);
+            document.getElementById('autoMatchBtn').classList.toggle('flex', isAdmin);
+            document.getElementById('resetDrawBtn').classList.toggle('hidden', !isAdmin);
+            document.getElementById('resetDrawBtn').classList.toggle('flex', isAdmin);
+            document.getElementById('tabStaffBtn').classList.toggle('hidden', !isAdmin);
+            document.getElementById('tabStaffBtn').classList.toggle('flex', isAdmin);
+
+            if (showWelcome) showToast(`ยินดีต้อนรับ ${activeStaff.name}`, 'success');
+            renderStaffDashboard();
+        }
+
+        async function handleStaffLogin(event) {
+            event.preventDefault();
+            const pin = document.getElementById('staffPasswordInput').value.trim();
+
+            if (useSupabase && !usingDbStaff) await loadStaffFromSupabase();
+
+            const found = staffList.find(s => String(s.pin) === pin);
+            if (found) {
+                applyStaffLoginUI(found, true);
+                switchStaffTab('list');
+                showView('staffView');
+            } else {
+                showToast('รหัส PIN ไม่ถูกต้อง');
+            }
+        }
+
+        async function confirmLogoutStaff() {
+            const ok = await showConfirmModal({
+                title: 'ออกจากระบบสตาฟ?',
+                message: 'คุณจะต้องกรอกรหัส PIN ใหม่อีกครั้งเมื่อต้องการเข้าใช้งาน',
+                confirmText: 'ออกจากระบบ',
+                type: 'warning'
+            });
+            if (!ok) return;
+            logoutStaff();
+        }
+
+        function logoutStaff() {
+            if (isProjectorMode) toggleProjectorMode();
+            activeStaff = null;
+            localStorage.removeItem('gift_active_staff');
+            localStorage.removeItem('gift_active_staff_tab');
+            document.getElementById('topStaffBtnText').textContent = 'สำหรับสตาฟ';
+            stopQrScanner();
+            backToForm();
+        }
+
+        // ============================================================
+        // 12. แท็บจัดการสตาฟ & ข้อมูลทดลอง
+        // ============================================================
+        function renderStaffAccounts() {
+            document.getElementById('staffCountBadge').textContent = `${staffList.length} คน`;
+            const box = document.getElementById('staffAccountsContainer');
+            if (staffList.length === 0) {
+                box.innerHTML = '<p class="text-center text-xs text-slate-400 py-6">ไม่มีรายชื่อสตาฟ</p>';
+                return;
+            }
+            box.innerHTML = staffList.map(s => {
+                const isSelf = activeStaff && activeStaff.id === s.id;
+                const isAdminRole = s.role === 'admin';
+                const safeName = s.name.replace(/'/g, "\\'");
+                return `
+                <div class="p-3.5 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-slate-800 text-sm truncate">${s.name}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isAdminRole ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-600'}">${isAdminRole ? 'ADMIN' : 'STAFF'}</span>
+                            ${isSelf ? '<span class="text-[10px] text-emerald-600 font-semibold">(คุณ)</span>' : ''}
+                        </div>
+                        <div class="text-xs text-slate-500 mt-0.5 font-mono">PIN: <span class="font-bold text-slate-800">${s.pin}</span></div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="startEditStaff('${s.id}')" title="แก้ไข" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all active:scale-95">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        ${!isSelf ? `
+                        <button onclick="deleteStaffAccount('${s.id}', '${safeName}')" title="ลบสตาฟ" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white transition-all active:scale-95">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>` : ''}
+                    </div>
+                </div>`;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function startEditStaff(id) {
+            const s = staffList.find(x => x.id === id);
+            if (!s) return;
+            document.getElementById('editStaffId').value = s.id;
+            document.getElementById('staffNameInput').value = s.name;
+            document.getElementById('staffPinInput').value = s.pin;
+            document.getElementById('staffRoleInput').value = s.role;
+            document.getElementById('staffFormTitle').innerHTML = '<i data-lucide="pencil" class="w-4 h-4 text-brand-600"></i> แก้ไขข้อมูลสตาฟ';
+            document.getElementById('saveStaffBtn').textContent = 'บันทึกการแก้ไข';
+            document.getElementById('cancelEditStaffBtn').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function resetStaffForm() {
+            document.getElementById('staffManageForm').reset();
+            document.getElementById('editStaffId').value = '';
+            document.getElementById('staffFormTitle').innerHTML = '<i data-lucide="user-plus" class="w-4 h-4 text-brand-600"></i> เพิ่มสตาฟใหม่';
+            document.getElementById('saveStaffBtn').textContent = 'บันทึกสตาฟ';
+            document.getElementById('cancelEditStaffBtn').classList.add('hidden');
+            lucide.createIcons();
+        }
+
+        async function handleSaveStaff(event) {
+            event.preventDefault();
+            if (!activeStaff || activeStaff.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น');
+
+            const editId = document.getElementById('editStaffId').value;
+            const name = document.getElementById('staffNameInput').value.trim();
+            const pin = document.getElementById('staffPinInput').value.trim();
+            const role = document.getElementById('staffRoleInput').value;
+
+            if (!name || !pin) return showToast('กรุณากรอกชื่อและรหัส PIN');
+            const dup = staffList.find(s => String(s.pin) === pin && s.id !== editId);
+            if (dup) return showToast(`รหัส PIN "${pin}" ถูกใช้โดย ${dup.name} แล้ว`);
+
+            if (useSupabase && usingDbStaff) {
+                if (editId) {
+                    const { error } = await supabaseClient.from('gift_staff').update({ name, pin, role }).eq('id', editId);
+                    if (error) return showToast('แก้ไขไม่สำเร็จ: ' + error.message);
+                } else {
+                    const { error } = await supabaseClient.from('gift_staff').insert([{ name, pin, role }]);
+                    if (error) return showToast('เพิ่มไม่สำเร็จ: ' + error.message);
+                }
+                await loadStaffFromSupabase();
+            } else {
+                if (editId) {
+                    const target = staffList.find(s => s.id === editId);
+                    if (target) { target.name = name; target.pin = pin; target.role = role; }
+                } else {
+                    staffList.push({ id: 'local-' + Date.now(), name, pin, role });
+                }
+                saveStaffToLocal();
+                renderStaffAccounts();
+            }
+
+            if (activeStaff.id === editId) {
+                activeStaff.name = name; activeStaff.pin = pin; activeStaff.role = role;
+                localStorage.setItem('gift_active_staff', JSON.stringify(activeStaff));
+                document.getElementById('activeStaffName').textContent = name;
+                document.getElementById('topStaffBtnText').textContent = name;
+            }
+            resetStaffForm();
+            showToast(editId ? 'แก้ไขข้อมูลสตาฟเรียบร้อย' : 'เพิ่มสตาฟใหม่เรียบร้อย', 'success');
+        }
+
+        async function deleteStaffAccount(id, name) {
+            if (!activeStaff || activeStaff.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น');
+            const ok = await showConfirmModal({
+                title: 'ลบรายชื่อสตาฟ?',
+                message: `ต้องการลบบัญชีสตาฟ "${name}" ออกจากระบบใช่หรือไม่?`,
+                confirmText: 'ลบบัญชี',
+                type: 'danger'
+            });
+            if (!ok) return;
+
+            if (useSupabase && usingDbStaff) {
+                const { error } = await supabaseClient.from('gift_staff').delete().eq('id', id);
+                if (error) return showToast('ลบไม่สำเร็จ: ' + error.message);
+                await loadStaffFromSupabase();
+            } else {
+                staffList = staffList.filter(s => s.id !== id);
+                saveStaffToLocal();
+                renderStaffAccounts();
+            }
+            showToast(`ลบสตาฟ "${name}" เรียบร้อย`, 'success');
+        }
+
+        async function seedMockData(count = 50) {
+            if (!activeStaff || activeStaff.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น');
+            const ok = await showConfirmModal({
+                title: `สร้างข้อมูลทดลอง ${count} คน?`,
+                message: `ระบบจะสุ่มสร้างชื่อ ชั้นปี และรูปกล่องของขวัญ ${count} รายการ เพื่อใช้ทดสอบระบบ`,
+                confirmText: 'สร้างข้อมูล',
+                type: 'primary'
+            });
+            if (!ok) return;
+
+            const btn = document.getElementById('seedMockBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span>กำลังสร้างข้อมูล...</span>';
+
+            const firstNames = ['ก้อง', 'พลอย', 'มิ้นท์', 'เจมส์', 'แบม', 'นนท์', 'มายด์', 'ภูมิ', 'ฟ้า', 'ออม', 'เบนซ์', 'นัท', 'ต้นกล้า', 'ขิง', 'แพร', 'เติ้ล', 'ซีน', 'พีท', 'บิว', 'ไอซ์'];
+            const years = ['ปี 1', 'ปี 2', 'ปี 3', 'ปี 4', 'อาจารย์ / ศิษย์เก่า'];
+            const colors = ['f43f5e', '3b82f6', '10b981', 'f59e0b', '8b5cf6', 'ec4899', '06b6d4'];
+            const baseIdx = registrations.length + 1;
+            const randTag = Math.floor(10 + Math.random() * 89);
+
+            const mockRows = [];
+            for (let i = 0; i < count; i++) {
+                const num = baseIdx + i;
+                const name = `${firstNames[i % firstNames.length]} (ทดสอบ ${num})`;
+                const year = years[Math.floor(Math.random() * years.length)];
+                const color = colors[i % colors.length];
+                const isVerified = i < Math.round(count * 0.8);
+                mockRows.push({
+                    id: `TEST-${randTag}${String(num).padStart(3, '0')}`,
+                    name, year,
+                    photo: `https://placehold.co/400x400/${color}/ffffff?text=Gift+${num}`,
+                    time_str: `${String(13 + (i % 3)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')} น.`,
+                    verified: isVerified,
+                    lucky_number: isVerified ? String(num).padStart(3, '0') : null,
+                    verified_by: isVerified ? activeStaff.name : null,
+                    is_drawn: false
+                });
+            }
+
+            if (useSupabase) {
+                const { error } = await supabaseClient.from('gift_registrations').insert(mockRows);
+                if (error) {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i data-lucide="users" class="w-4 h-4"></i><span>เพิ่มข้อมูลทดลอง ${count} คน</span>`;
+                    lucide.createIcons();
+                    return showToast('เพิ่มข้อมูลไม่สำเร็จ: ' + error.message);
+                }
+                await loadFromSupabase();
+            } else {
+                registrations = [...mockRows.reverse(), ...registrations];
+                saveToLocal();
+                renderStaffDashboard();
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = `<i data-lucide="users" class="w-4 h-4"></i><span>เพิ่มข้อมูลทดลอง ${count} คน</span>`;
+            lucide.createIcons();
+            showToast(`เพิ่มข้อมูลทดลอง ${count} คน เรียบร้อย!`, 'success');
+        }
+
+        async function clearAllRegistrations() {
+            if (!activeStaff || activeStaff.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น');
+            const ok1 = await showConfirmModal({
+                title: 'ล้างรายชื่อทั้งหมด?',
+                message: 'ข้อมูลผู้ลงทะเบียนและรูปของขวัญทั้งหมดจะถูกลบออกจากระบบอย่างถาวร!',
+                confirmText: 'ดำเนินการต่อ',
+                type: 'danger'
+            });
+            if (!ok1) return;
+
+            const ok2 = await showConfirmModal({
+                title: 'ยืนยันครั้งสุดท้าย!',
+                message: 'คุณแน่ใจ 100% หรือไม่ว่าจะล้างข้อมูลทั้งหมด? (กู้คืนไม่ได้)',
+                confirmText: 'ลบทั้งหมดทันที',
+                type: 'danger'
+            });
+            if (!ok2) return;
+
+            if (useSupabase) {
+                const { error } = await supabaseClient.from('gift_registrations').delete().neq('id', '');
+                if (error) return showToast('ล้างข้อมูลไม่สำเร็จ: ' + error.message);
+                await loadFromSupabase();
+            } else {
+                registrations = [];
+                saveToLocal();
+                renderStaffDashboard();
+            }
+            drawOrder = [];
+            specialDrawHistory = [];
+            handoverMap = {};
+            localStorage.removeItem('gift_draw_order');
+            localStorage.removeItem('gift_special_history');
+            localStorage.removeItem('gift_handover_map');
+            sendDeletedBroadcast({ all: true });
+            showToast('ล้างรายชื่อทั้งหมดเรียบร้อยแล้ว', 'success');
+        }
+
+        // ============================================================
+        // 13. กล้องสแกน QR Code & จัดการรายชื่อ
+        // ============================================================
+        function toggleQrScanner() { if (isScannerRunning) stopQrScanner(); else startQrScanner(); }
+
+        function startQrScanner() {
+            const readerEl = document.getElementById('reader');
+            const btn = document.getElementById('toggleScanBtn');
+            readerEl.classList.remove('hidden');
+            btn.textContent = 'ปิดกล้อง';
+
+            html5QrCode = new Html5Qrcode("reader");
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                async (decodedText) => {
+                    if (scanCooldown) return;
+                    scanCooldown = true;
+                    const continuous = document.getElementById('continuousScanToggle').checked;
+                    if (!continuous) stopQrScanner();
+                    await verifyRegistration(decodedText.trim().toUpperCase());
+                    setTimeout(() => { scanCooldown = false; }, 1600);
+                },
+                () => {}
+            ).then(() => { isScannerRunning = true; })
+            .catch(() => {
+                showToast('เปิดกล้องไม่ได้ กรุณาอนุญาตการใช้กล้องหรือพิมพ์รหัสแทน');
+                readerEl.classList.add('hidden');
+                btn.textContent = 'เปิดกล้องสแกน';
+            });
+        }
+
+        function stopQrScanner() {
+            if (html5QrCode && isScannerRunning) {
+                html5QrCode.stop().then(() => {
+                    isScannerRunning = false;
+                    document.getElementById('reader').classList.add('hidden');
+                    document.getElementById('toggleScanBtn').textContent = 'เปิดกล้องสแกน';
+                }).catch(() => {});
+            }
+        }
+
+        function verifyByScanCode() {
+            const input = document.getElementById('scanCodeInput');
+            const code = input.value.trim().toUpperCase();
+            if (!code) return showToast('กรุณากรอกรหัสอ้างอิง');
+            verifyRegistration(code);
+            input.value = '';
+        }
+
+        function getNextAvailableLuckyNumber() {
+            const used = new Set(
+                registrations
+                    .filter(r => r.verified && r.lucky_number)
+                    .map(r => parseInt(r.lucky_number, 10))
+                    .filter(n => !isNaN(n) && n > 0)
+            );
+            let num = 1;
+            while (used.has(num)) num++;
+            return String(num).padStart(3, '0');
+        }
+
+        async function verifyRegistration(regId) {
+            const reg = registrations.find(r => r.id === regId);
+            if (!reg) { playBeep(false); return showToast(`ไม่พบรหัส ${regId}`); }
+            if (reg.verified) { playBeep(false); return showToast(`${reg.name} รับเลขไปแล้ว (#${reg.lucky_number})`); }
+
+            const nextLucky = getNextAvailableLuckyNumber();
+
+            if (useSupabase) {
+                const { error } = await supabaseClient
+                    .from('gift_registrations')
+                    .update({ verified: true, verified_by: activeStaff.name, lucky_number: nextLucky })
+                    .eq('id', regId);
+                if (error) { playBeep(false); return showToast('อัปเดตไม่สำเร็จ: ' + error.message); }
+
+                playBeep(true);
+                await loadFromSupabase();
+                showToast(`ยืนยัน ${reg.name} แล้ว! เขียนเลข #${nextLucky} แปะกล่องได้เลย`, 'success');
+            } else {
+                reg.verified = true;
+                reg.lucky_number = nextLucky;
+                reg.verified_by = activeStaff.name;
+                saveToLocal();
+                renderStaffDashboard();
+                playBeep(true);
+                showToast(`ยืนยัน ${reg.name} แล้ว! เขียนเลข #${reg.lucky_number} แปะกล่องได้เลย`, 'success');
+            }
+        }
+
+        async function renumberAllVerified() {
+            if (!activeStaff || activeStaff.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น');
+            const verifiedList = registrations
+                .filter(r => r.verified)
+                .sort((a, b) => (a.created_at || a.id).localeCompare(b.created_at || b.id));
+            if (verifiedList.length === 0) return showToast('ยังไม่มีรายการที่ยืนยันรับของแล้วครับ');
+
+            const ok = await showConfirmModal({
+                title: `เรียงเลขสุ่มใหม่ (${verifiedList.length} คน)?`,
+                message: 'ระบบจะรันเลข 001, 002, 003... ใหม่ตามลำดับโดยไม่เว้นช่องว่าง (ควรใช้ก่อนเขียนป้ายแปะกล่องจริงเท่านั้น)',
+                confirmText: 'เรียงเลขใหม่เลย',
+                type: 'warning'
+            });
+            if (!ok) return;
+
+            for (let i = 0; i < verifiedList.length; i++) {
+                const newNum = String(i + 1).padStart(3, '0');
+                verifiedList[i].lucky_number = newNum;
+                if (useSupabase) {
+                    await supabaseClient
+                        .from('gift_registrations')
+                        .update({ lucky_number: newNum })
+                        .eq('id', verifiedList[i].id);
+                }
+            }
+
+            if (useSupabase) {
+                await loadFromSupabase();
+            } else {
+                saveToLocal();
+                renderStaffDashboard();
+            }
+            showToast(`เรียงเลขสุ่ม 001–${String(verifiedList.length).padStart(3, '0')} เรียบร้อย!`, 'success');
+        }
+
+        function openEditRegModal(regId) {
+            const reg = registrations.find(r => r.id === regId);
+            if (!reg) return;
+            document.getElementById('editRegId').value = reg.id;
+            document.getElementById('editRegName').value = reg.name;
+            document.getElementById('editRegYear').value = reg.year;
+            document.getElementById('editRegModal').classList.remove('hidden');
+        }
+
+        function closeEditRegModal() { document.getElementById('editRegModal').classList.add('hidden'); }
+
+        async function handleSaveEditReg(event) {
+            event.preventDefault();
+            const id = document.getElementById('editRegId').value;
+            const name = document.getElementById('editRegName').value.trim();
+            const year = document.getElementById('editRegYear').value;
+
+            if (useSupabase) {
+                const { error } = await supabaseClient.from('gift_registrations').update({ name, year }).eq('id', id);
+                if (error) return showToast('แก้ไขไม่สำเร็จ: ' + error.message);
+                await loadFromSupabase();
+            } else {
+                const reg = registrations.find(r => r.id === id);
+                if (reg) { reg.name = name; reg.year = year; }
+                saveToLocal();
+                renderStaffDashboard();
+            }
+            closeEditRegModal();
+            showToast('แก้ไขข้อมูลเรียบร้อย', 'success');
+        }
+
+        async function deleteRegistration(regId, name) {
+            if (!activeStaff || activeStaff.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น');
+            const ok = await showConfirmModal({
+                title: 'ลบรายชื่อนี้?',
+                message: `ต้องการลบ "${name}" (${regId}) ออกจากระบบใช่หรือไม่?`,
+                confirmText: 'ลบรายชื่อ',
+                type: 'danger'
+            });
+            if (!ok) return;
+
+            if (useSupabase) {
+                const { error } = await supabaseClient.from('gift_registrations').delete().eq('id', regId);
+                if (error) return showToast('ลบไม่สำเร็จ: ' + error.message);
+                await loadFromSupabase();
+            } else {
+                registrations = registrations.filter(r => r.id !== regId);
+                saveToLocal();
+                renderStaffDashboard();
+            }
+            drawOrder = drawOrder.filter(id => id !== regId);
+            delete handoverMap[regId];
+            saveHandoverMap();
+            localStorage.setItem('gift_draw_order', JSON.stringify(drawOrder));
+            sendDeletedBroadcast({ all: false, regId, name });
+            showToast(`ลบรายชื่อ "${name}" เรียบร้อยแล้ว`, 'success');
+        }
+
+        // ============================================================
+        // 14. ระบบบันทึกการมอบของขวัญ (Handover Tracking)
+        // ============================================================
+        function openHandoverForLastWinner() {
+            if (!lastWinnerId) return;
+            openHandoverModal(lastWinnerId);
+        }
+
+        function openHandoverModal(regId) {
+            const reg = registrations.find(r => r.id === regId);
+            if (!reg) return;
+            document.getElementById('handoverRegId').value = reg.id;
+            document.getElementById('handoverGiftInfo').textContent = `ของขวัญ #${reg.lucky_number || '-'} ของ ${reg.name} (${reg.year})`;
+
+            const existing = handoverMap[reg.id];
+            document.getElementById('handoverReceiverInput').value = existing ? existing.receiver : '';
+
+            const datalist = document.getElementById('receiverSuggestions');
+            datalist.innerHTML = registrations.map(r => `<option value="${r.name} (${r.year})">`).join('');
+
+            document.getElementById('handoverModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeHandoverModal() {
+            document.getElementById('handoverModal').classList.add('hidden');
+        }
+
+        function handleSaveHandover(event) {
+            event.preventDefault();
+            const id = document.getElementById('handoverRegId').value;
+            const receiver = document.getElementById('handoverReceiverInput').value.trim();
+            if (!receiver) return;
+
+            handoverMap[id] = {
+                receiver,
+                at: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.',
+                by: activeStaff ? activeStaff.name : 'สตาฟ'
+            };
+            saveHandoverMap();
+            closeHandoverModal();
+            updateDrawPool();
+            renderSummaryTab();
+            renderStaffDashboard();
+            showToast(`บันทึกมอบของขวัญให้ "${receiver}" เรียบร้อย!`, 'success');
+        }
+
+        function exportToCSV() {
+            if (!activeStaff || activeStaff.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น');
+            const headers = ['รหัสอ้างอิง', 'ชื่อเจ้าของของขวัญ', 'ชั้นปี', 'เวลาลงทะเบียน', 'สถานะรับของ', 'เลขสุ่ม', 'สตาฟผู้สแกน', 'สถานะการจับ', 'ผู้ได้รับของขวัญ', 'เวลามอบ'];
+            const rows = registrations.map(r => {
+                const ho = handoverMap[r.id];
+                return [
+                    r.id, `"${(r.name || '').replace(/"/g, '""')}"`, r.year, r.time_str,
+                    r.verified ? 'รับของแล้ว' : 'รอสแกน', r.lucky_number || '-', r.verified_by || '-',
+                    r.is_drawn ? 'จับแล้ว' : 'ยังไม่จับ',
+                    ho ? `"${ho.receiver.replace(/"/g, '""')}"` : '-',
+                    ho ? ho.at : '-'
+                ];
+            });
+            const csvContent = '\uFEFF' + [headers, ...rows].map(e => e.join(',')).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `gift_exchange_report_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click(); URL.revokeObjectURL(url);
+            showToast('ส่งออกรายงาน CSV เรียบร้อยแล้ว', 'success');
+        }
+
+        function setStatusFilter(filter) {
+            statusFilter = filter;
+            ['all', 'verified', 'pending', 'notdrawn'].forEach(f => {
+                const btn = document.getElementById('filter' + f.charAt(0).toUpperCase() + f.slice(1) + 'Btn');
+                if (!btn) return;
+                btn.className = f === filter
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-sm whitespace-nowrap'
+                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 whitespace-nowrap';
+            });
+            renderStaffDashboard();
+        }
+
+        function switchStaffTab(tab) {
+            const isAdmin = activeStaff && activeStaff.role === 'admin';
+            if (tab === 'staff' && !isAdmin) tab = 'list';
+
+            localStorage.setItem('gift_active_staff_tab', tab);
+
+            document.getElementById('staffTabList').classList.toggle('hidden', tab !== 'list');
+            document.getElementById('staffTabDraw').classList.toggle('hidden', tab !== 'draw');
+            document.getElementById('staffTabSummary').classList.toggle('hidden', tab !== 'summary');
+            document.getElementById('staffTabManage').classList.toggle('hidden', tab !== 'staff');
+
+            const activeCls = 'flex-1 min-w-[90px] py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-800 shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap';
+            const idleCls = 'flex-1 min-w-[90px] py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-500 flex items-center justify-center gap-1.5 whitespace-nowrap';
+
+            document.getElementById('tabListBtn').className = tab === 'list' ? activeCls : idleCls;
+            document.getElementById('tabDrawBtn').className = tab === 'draw' ? activeCls : idleCls;
+            document.getElementById('tabSummaryBtn').className = tab === 'summary' ? activeCls : idleCls;
+            if (isAdmin) document.getElementById('tabStaffBtn').className = tab === 'staff' ? activeCls : idleCls;
+
+            if (tab !== 'list') stopQrScanner();
+            if (tab === 'draw') { populateDrawerSelect(); updateDrawPool(); }
+            if (tab === 'summary') renderSummaryTab();
+            if (tab === 'staff') { renderStaffAccounts(); renderPortalQrCodes(); }
+            lucide.createIcons();
+        }
+
+        function renderStaffDashboard() {
+            const isAdmin = activeStaff && activeStaff.role === 'admin';
+            const total = registrations.length;
+            const verified = registrations.filter(r => r.verified).length;
+            const notDrawn = registrations.filter(r => r.verified && !r.is_drawn).length;
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statVerified').textContent = verified;
+            document.getElementById('statPending').textContent = total - verified;
+            document.getElementById('statNotDrawn').textContent = notDrawn;
+
+            const q = document.getElementById('searchInput').value.trim().toLowerCase();
+            const filtered = registrations.filter(r => {
+                const matchText = r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q) || r.year.toLowerCase().includes(q) || (r.lucky_number && String(r.lucky_number).includes(q));
+                let matchStatus = true;
+                if (statusFilter === 'verified') matchStatus = r.verified;
+                else if (statusFilter === 'pending') matchStatus = !r.verified;
+                else if (statusFilter === 'notdrawn') matchStatus = r.verified && !r.is_drawn;
+                return matchText && matchStatus;
+            });
+
+            const box = document.getElementById('staffListContainer');
+            if (filtered.length === 0) {
+                box.innerHTML = '<p class="text-center text-xs text-slate-400 py-6 col-span-full">ไม่พบรายชื่อ</p>';
+                return;
+            }
+
+            box.innerHTML = filtered.map(r => {
+                const safeName = r.name.replace(/'/g, "\\'");
+                const ho = handoverMap[r.id];
+                return `
+                <div class="p-3 rounded-2xl border ${r.verified ? 'bg-emerald-50/40 border-emerald-200' : 'bg-white border-slate-200'} flex items-center gap-3">
+                    <img src="${r.photo}" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${r.id}</span>
+                            <span class="text-sm font-semibold text-slate-800 truncate">${r.name}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500">${r.year} • ${r.time_str}</div>
+                        ${r.verified
+                            ? `<div class="text-[11px] font-bold text-emerald-600">เลขสุ่ม #${r.lucky_number} ${ho ? `<span class="text-blue-600 font-semibold">• มอบให้: ${ho.receiver}</span>` : ''}</div>`
+                            : `<div class="text-[11px] text-amber-600">รอสแกนรับของ</div>`}
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        ${r.verified
+                            ? `<button onclick="openHandoverModal('${r.id}')" title="บันทึกผู้ได้รับของ" class="px-2.5 py-1.5 rounded-xl ${ho ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'} text-xs font-bold active:scale-95">${ho ? 'มอบแล้ว' : '✓'}</button>`
+                            : `<button onclick="verifyRegistration('${r.id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-brand-600 text-white text-xs font-semibold transition-all">รับของ</button>`}
+                        ${isAdmin ? `
+                        <button onclick="openEditRegModal('${r.id}')" title="แก้ไขข้อมูล" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all active:scale-95">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteRegistration('${r.id}', '${safeName}')" title="ลบรายชื่อนี้" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white transition-all active:scale-95">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>` : ''}
+                    </div>
+                </div>`;
+            }).join('');
+            lucide.createIcons();
+            populateDrawerSelect();
+            updateDrawPool();
+        }
+
+        // ============================================================
+        // 15. แท็บสรุปยอด (Summary Report)
+        // ============================================================
+        function renderSummaryTab() {
+            const total = registrations.length;
+            const verified = registrations.filter(r => r.verified).length;
+            const drawn = registrations.filter(r => r.is_drawn).length;
+            const handedOver = Object.keys(handoverMap).filter(id => registrations.some(r => r.id === id)).length;
+
+            document.getElementById('sumTotal').textContent = total;
+            document.getElementById('sumVerified').textContent = verified;
+            document.getElementById('sumDrawn').textContent = drawn;
+            document.getElementById('sumHandedOver').textContent = handedOver;
+
+            const years = ['ปี 1', 'ปี 2', 'ปี 3', 'ปี 4', 'อาจารย์ / ศิษย์เก่า'];
+            const yearBox = document.getElementById('summaryYearBreakdown');
+            yearBox.innerHTML = years.map(y => {
+                const list = registrations.filter(r => r.year === y);
+                const ver = list.filter(r => r.verified).length;
+                const pct = total > 0 ? Math.round((list.length / total) * 100) : 0;
+                return `
+                <div>
+                    <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                        <span>${y}</span>
+                        <span>${list.length} คน <span class="text-emerald-600 font-normal">(ส่งของแล้ว ${ver})</span></span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-brand-500 to-rose-400 rounded-full transition-all" style="width:${pct}%"></div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            const pairingsBox = document.getElementById('summaryPairingsList');
+            const paired = registrations.filter(r => handoverMap[r.id]);
+            if (paired.length === 0) {
+                pairingsBox.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีรายการบันทึกมอบของขวัญ</p>';
+            } else {
+                pairingsBox.innerHTML = paired.map(r => {
+                    const ho = handoverMap[r.id];
+                    return `
+                    <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-100 text-xs flex items-center justify-between gap-2">
+                        <div class="truncate">
+                            <span class="font-bold text-brand-600">#${r.lucky_number}</span>
+                            <span class="text-slate-700">${r.name}</span>
+                            <span class="text-slate-400 mx-1">→</span>
+                            <span class="font-bold text-emerald-700">${ho.receiver}</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400 shrink-0">${ho.at}</span>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        // ============================================================
+        // 16. ระบบสุ่มของขวัญ + รางวัลพิเศษ + Anti-Self-Draw + Live Broadcast
+        // ============================================================
+        function setDrawMode(mode) {
+            drawMode = mode;
+            const isGift = mode === 'gift';
+            document.getElementById('drawModeGiftBtn').className = isGift
+                ? 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-800 shadow-sm transition-all'
+                : 'px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-500 transition-all';
+            document.getElementById('drawModeSpecialBtn').className = !isGift
+                ? 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-brand-600 shadow-sm transition-all'
+                : 'px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-500 transition-all';
+
+            document.getElementById('currentDrawerBox').classList.toggle('hidden', !isGift);
+            document.getElementById('drawStageLabel').textContent = isGift ? 'ได้ของขวัญหมายเลข' : '🏆 ผู้โชคดีรางวัลพิเศษ';
+            document.getElementById('startDrawBtnText').textContent = isGift ? 'สุ่มของขวัญ!' : 'สุ่มผู้โชคดีรางวัลพิเศษ!';
+            document.getElementById('drawHistoryTitle').textContent = isGift ? 'ประวัติการจับของขวัญ' : 'ประวัติรางวัลพิเศษ';
+            document.getElementById('drawNumberDisplay').textContent = '---';
+            document.getElementById('drawGiftPhotoBox').classList.add('hidden');
+            document.getElementById('quickHandoverWrap').classList.add('hidden');
+            document.getElementById('mcAnnouncementBox').classList.add('hidden');
+            document.getElementById('drawWinnerInfo').innerHTML = '<p class="text-sm sm:text-base text-slate-400">กดปุ่มด้านล่างเพื่อเริ่มสุ่ม</p>';
+            updateDrawPool();
+        }
+
+        function populateDrawerSelect() {
+            const sel = document.getElementById('currentDrawerSelect');
+            const prev = sel.value;
+            sel.innerHTML = '<option value="">-- ไม่ระบุ (สุ่มทั้งหมด) --</option>' +
+                registrations.map(r => `<option value="${r.id}">${r.name} (${r.year})</option>`).join('');
+            if (prev && registrations.some(r => r.id === prev)) sel.value = prev;
+        }
+
+        function exitProjectorUI() {
+            isProjectorMode = false;
+            document.body.classList.remove('is-projector');
+            document.getElementById('drawStageBox').classList.remove('projector-active');
+            document.getElementById('projectorBtnText').textContent = 'โปรเจกเตอร์';
+            document.getElementById('projectorBtnIcon').setAttribute('data-lucide', 'maximize-2');
+            lucide.createIcons();
+        }
+
+        function toggleProjectorMode() {
+            if (!isProjectorMode) {
+                isProjectorMode = true;
+                document.body.classList.add('is-projector');
+                document.getElementById('drawStageBox').classList.add('projector-active');
+                document.getElementById('projectorBtnText').textContent = 'ออกจากเต็มจอ';
+                document.getElementById('projectorBtnIcon').setAttribute('data-lucide', 'minimize-2');
+                lucide.createIcons();
+                if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                exitProjectorUI();
+                if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function getEligibleForDraw() {
+            const yearFilter = document.getElementById('drawYearFilter').value;
+            const excludeId = drawMode === 'gift' ? document.getElementById('currentDrawerSelect').value : '';
+            if (drawMode === 'special') {
+                return registrations.filter(r =>
+                    !specialDrawHistory.some(h => h.id === r.id) &&
+                    (yearFilter === 'all' || r.year === yearFilter)
+                );
+            }
+            return registrations.filter(r =>
+                r.verified &&
+                !r.is_drawn &&
+                r.id !== excludeId &&
+                (yearFilter === 'all' || r.year === yearFilter)
+            );
+        }
+
+        let isDrawing = false;
+        function updateDrawPool() {
+            const eligible = getEligibleForDraw();
+            document.getElementById('drawPoolCount').textContent =
+                drawMode === 'gift' ? `พร้อมสุ่ม ${eligible.length} ชิ้น` : `พร้อมสุ่ม ${eligible.length} คน`;
+
+            const listBox = document.getElementById('drawHistoryList');
+            if (drawMode === 'special') {
+                listBox.innerHTML = specialDrawHistory.length === 0
+                    ? '<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีผู้ได้รับรางวัลพิเศษ</p>'
+                    : specialDrawHistory.map((w, idx) => `
+                        <div class="flex items-center justify-between ${idx === 0 ? 'bg-amber-50 border-amber-200 ring-1 ring-amber-200' : 'bg-white border-slate-100'} px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm">
+                            <div class="truncate">
+                                <span class="font-bold text-amber-600">🏆</span>
+                                <span class="font-semibold text-slate-800">${w.name}</span>
+                                <span class="text-slate-400">(${w.year})</span>
+                            </div>
+                            <span class="text-[10px] text-slate-400 shrink-0">${w.at}</span>
+                        </div>`).join('');
+                return;
+            }
+
+            const drawnItems = registrations.filter(r => r.is_drawn);
+            drawnItems.sort((a, b) => {
+                const ia = drawOrder.indexOf(a.id);
+                const ib = drawOrder.indexOf(b.id);
+                if (ia === -1 && ib === -1) return 0;
+                if (ia === -1) return 1;
+                if (ib === -1) return -1;
+                return ia - ib;
+            });
+
+            listBox.innerHTML = drawnItems.length === 0
+                ? '<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีการสุ่มของขวัญ</p>'
+                : drawnItems.map((w, idx) => {
+                    const ho = handoverMap[w.id];
+                    return `
+                    <div class="flex items-center justify-between ${idx === 0 ? 'bg-brand-50 border-brand-200 ring-1 ring-brand-200' : 'bg-white border-slate-100'} px-3 py-2.5 rounded-xl border text-xs sm:text-sm gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <img src="${w.photo}" class="w-9 h-9 rounded-lg object-cover border shrink-0">
+                            <div class="truncate">
+                                <span class="font-bold text-brand-600">#${w.lucky_number}</span>
+                                <span class="font-medium text-slate-800">${w.name}</span>
+                                ${ho ? `<div class="text-[10px] text-blue-600 font-semibold">ผู้รับ: ${ho.receiver}</div>` : '<div class="text-[10px] text-slate-400">ยังไม่ได้ระบุผู้รับ</div>'}
+                            </div>
+                        </div>
+                        <button onclick="openHandoverModal('${w.id}')" class="text-[10px] px-2.5 py-1 rounded-full font-bold shrink-0 ${ho ? 'bg-blue-100 text-blue-700' : 'bg-emerald-600 text-white hover:bg-emerald-700'}">
+                            ${ho ? 'แก้ผู้รับ' : 'บันทึกผู้รับ'}
+                        </button>
+                    </div>`;
+                }).join('');
+        }
+
+        function startLuckyDraw() {
+            if (isDrawing) return;
+            const eligible = getEligibleForDraw();
+            if (eligible.length === 0) return showToast('ไม่มีรายการให้สุ่มตามเงื่อนไขที่เลือก');
+
+            isDrawing = true;
+            const display = document.getElementById('drawNumberDisplay');
+            const info = document.getElementById('drawWinnerInfo');
+            const photoBox = document.getElementById('drawGiftPhotoBox');
+            const photoImg = document.getElementById('drawGiftPhoto');
+            const handoverWrap = document.getElementById('quickHandoverWrap');
+
+            photoBox.classList.add('hidden');
+            handoverWrap.classList.add('hidden');
+            document.getElementById('mcAnnouncementBox').classList.add('hidden');
+            info.innerHTML = '<p class="text-sm text-brand-300 animate-pulse">กำลังสุ่ม...</p>';
+
+            let ticks = 0;
+            const maxTicks = 26;
+            let lastShownItem = null;
+
+            function runStep() {
+                ticks++;
+                lastShownItem = eligible[Math.floor(Math.random() * eligible.length)];
+                const shownText = drawMode === 'gift' ? lastShownItem.lucky_number : lastShownItem.name.split(' ')[0];
+                display.textContent = shownText;
+                const pitch = 480 + (ticks * 18);
+                playTick(pitch);
+
+                if (ticks % 2 === 0 || ticks >= maxTicks - 5) {
+                    sendLiveBroadcast({ status: 'rolling', mode: drawMode, display: shownText, pitch });
+                }
+
+                if (ticks < maxTicks) {
+                    const delay = ticks < 16 ? 55 : ticks < 22 ? 110 : 190;
+                    setTimeout(runStep, delay);
+                } else {
+                    finishDraw();
+                }
+            }
+
+            async function finishDraw() {
+                const winner = lastShownItem || eligible[Math.floor(Math.random() * eligible.length)];
+                const drawerSel = document.getElementById('currentDrawerSelect');
+                const drawerName = (drawMode === 'gift' && drawerSel.value) ? (registrations.find(r => r.id === drawerSel.value)?.name || '') : '';
+
+                if (drawMode === 'special') {
+                    specialDrawHistory.unshift({
+                        id: winner.id, name: winner.name, year: winner.year,
+                        at: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'
+                    });
+                    localStorage.setItem('gift_special_history', JSON.stringify(specialDrawHistory));
+                    display.textContent = 'WINNER';
+                    info.innerHTML = `<div class="text-2xl sm:text-3xl font-bold text-amber-300">${winner.name}</div><div class="text-xs sm:text-sm text-emerald-400 mt-1">${winner.year} • ${winner.id}</div>`;
+                    sendLiveBroadcast({
+                        status: 'winner', mode: 'special', display: winner.lucky_number || '🏆',
+                        name: winner.name, year: winner.year, winnerId: winner.id
+                    });
+                    playWinFanfare();
+                    fireConfetti();
+                    updateDrawPool();
+                    showToast(`ผู้โชคดีรางวัลพิเศษ: ${winner.name}`, 'success');
+                    isDrawing = false;
+                    return;
+                }
+
+                // Gift mode — lock to last shown item!
+                winner.is_drawn = true;
+                lastWinnerId = winner.id;
+                drawOrder = [winner.id, ...drawOrder.filter(id => id !== winner.id)];
+                localStorage.setItem('gift_draw_order', JSON.stringify(drawOrder));
+
+                if (drawerName) {
+                    handoverMap[winner.id] = {
+                        receiver: drawerName,
+                        at: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.',
+                        by: activeStaff ? activeStaff.name : 'สตาฟ'
+                    };
+                    saveHandoverMap();
+                }
+
+                if (useSupabase) {
+                    await supabaseClient.from('gift_registrations').update({ is_drawn: true }).eq('id', winner.id);
+                } else {
+                    saveToLocal();
+                }
+
+                sendLiveBroadcast({
+                    status: 'winner', mode: 'gift', display: winner.lucky_number,
+                    photo: winner.photo, name: winner.name, year: winner.year,
+                    winnerId: winner.id, drawer: drawerName
+                });
+
+                playWinFanfare();
+                fireConfetti();
+                display.textContent = winner.lucky_number;
+                photoImg.src = winner.photo;
+                photoBox.classList.remove('hidden');
+                info.innerHTML = drawerName
+                    ? `<div class="text-xl sm:text-2xl font-bold text-white">ของขวัญของ: ${winner.name}</div><div class="text-xs sm:text-sm text-emerald-400 mt-1">${winner.year} • ${winner.id}</div><div class="mt-2 inline-block px-4 py-1 bg-emerald-500/20 border border-emerald-400/40 rounded-full text-sm font-bold text-emerald-300">🎉 ผู้ได้รับของขวัญ: ${drawerName}</div>`
+                    : `<div class="text-xl sm:text-2xl font-bold text-white">ของขวัญของ: ${winner.name}</div><div class="text-xs sm:text-sm text-emerald-400 mt-1">${winner.year} • ${winner.id}</div>`;
+
+                const mcBox = document.getElementById('mcAnnouncementBox');
+                const mcText = document.getElementById('mcAnnouncementText');
+                if (drawerName) {
+                    mcText.innerHTML = `ขอเชิญคุณ <span class="text-amber-300">${winner.name}</span> ออกมามอบของขวัญหมายเลข <span class="text-brand-300">#${winner.lucky_number}</span><br class="hidden sm:inline"> ให้กับคุณ <span class="text-emerald-300">${drawerName}</span> ด้วยครับ/ค่ะ!`;
+                } else {
+                    mcText.innerHTML = `ของขวัญหมายเลข <span class="text-brand-300">#${winner.lucky_number}</span> เป็นของคุณ <span class="text-amber-300">${winner.name}</span><br class="hidden sm:inline"> ขอเชิญออกมามอบให้ผู้โชคดีได้เลยครับ/ค่ะ!`;
+                }
+                mcBox.classList.remove('hidden');
+                handoverWrap.classList.remove('hidden');
+                updateDrawPool();
+                showToast(drawerName ? `${drawerName} ได้รับของขวัญ #${winner.lucky_number} (${winner.name})` : `ได้ของขวัญหมายเลข #${winner.lucky_number} (${winner.name})`, 'success');
+                isDrawing = false;
+            }
+
+            runStep();
+        }
+
+        async function resetLuckyDraw() {
+            if (!activeStaff || activeStaff.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้นที่รีเซ็ตได้');
+
+            if (drawMode === 'special') {
+                if (specialDrawHistory.length === 0) return showToast('ยังไม่มีประวัติรางวัลพิเศษครับ');
+                const ok = await showConfirmModal({
+                    title: 'รีเซ็ตรางวัลพิเศษ?',
+                    message: 'รายชื่อผู้โชคดีรางวัลพิเศษจะถูกล้างออกเพื่อเริ่มสุ่มใหม่',
+                    confirmText: 'รีเซ็ตเลย',
+                    type: 'danger'
+                });
+                if (!ok) return;
+                specialDrawHistory = [];
+                localStorage.removeItem('gift_special_history');
+                document.getElementById('drawNumberDisplay').textContent = '---';
+                document.getElementById('drawWinnerInfo').innerHTML = '<p class="text-sm sm:text-base text-slate-400">กดปุ่มด้านล่างเพื่อเริ่มสุ่ม</p>';
+                updateDrawPool();
+                return showToast('รีเซ็ตรางวัลพิเศษเรียบร้อย!', 'success');
+            }
+
+            const drawnItems = registrations.filter(r => r.is_drawn);
+            if (drawnItems.length === 0) return showToast('ยังไม่มีรายการที่สุ่มไปแล้วให้รีเซ็ตครับ');
+
+            const ok = await showConfirmModal({
+                title: 'รีเซ็ตการสุ่มทั้งหมด?',
+                message: 'ของขวัญทุกชิ้นที่จับไปแล้วจะกลับมาให้สุ่มใหม่ได้ทั้งหมด',
+                confirmText: 'รีเซ็ตเลย',
+                type: 'danger'
+            });
+            if (!ok) return;
+
+            if (useSupabase) {
+                const { error } = await supabaseClient.from('gift_registrations').update({ is_drawn: false }).eq('is_drawn', true);
+                if (error) return showToast('รีเซ็ตไม่สำเร็จ: ' + error.message);
+                await loadFromSupabase();
+            } else {
+                registrations.forEach(r => r.is_drawn = false);
+                saveToLocal();
+            }
+
+            drawOrder = [];
+            lastWinnerId = null;
+            localStorage.removeItem('gift_draw_order');
+            document.getElementById('drawNumberDisplay').textContent = '---';
+            document.getElementById('drawGiftPhotoBox').classList.add('hidden');
+            document.getElementById('quickHandoverWrap').classList.add('hidden');
+            document.getElementById('mcAnnouncementBox').classList.add('hidden');
+            document.getElementById('drawWinnerInfo').innerHTML = '<p class="text-sm sm:text-base text-slate-400">กดปุ่มด้านล่างเพื่อเริ่มสุ่ม</p>';
+            updateDrawPool();
+            showToast('รีเซ็ตการสุ่มเรียบร้อยแล้ว พร้อมสุ่มใหม่!', 'success');
+        }
+
+        // ============================================================
+        // 17. ระบบสุ่มแจกทุกคนพร้อมกัน (Auto-Match / Secret Santa)
+        // ============================================================
+        async function autoMatchAllGifts() {
+            if (!activeStaff || activeStaff.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น');
+
+            const pool = registrations.filter(r => r.verified && !r.is_drawn);
+            if (pool.length < 2) return showToast('ต้องมีของขวัญที่ยืนยันแล้วและยังไม่ถูกสุ่มอย่างน้อย 2 ชิ้นครับ');
+
+            const ok = await showConfirmModal({
+                title: `สุ่มแจกทุกคนพร้อมกัน (${pool.length} คน)?`,
+                message: 'ระบบจะจับคู่ของขวัญแบบไม่ซ้ำกันและไม่มีใครได้ของตัวเอง จากนั้นยิงผลเข้ามือถือทุกคนพร้อมกันทันที!',
+                confirmText: 'เริ่มสุ่มแจกเลย!',
+                type: 'primary'
+            });
+            if (!ok) return;
+
+            // Derangement shuffle (guarantee no one gets their own gift)
+            let receivers = [...pool];
+            let valid = false;
+            for (let attempt = 0; attempt < 200; attempt++) {
+                for (let i = receivers.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [receivers[i], receivers[j]] = [receivers[j], receivers[i]];
+                }
+                if (pool.every((gift, idx) => gift.id !== receivers[idx].id)) {
+                    valid = true;
+                    break;
+                }
+            }
+            if (!valid) return showToast('ไม่สามารถจัดคู่ไม่ให้ซ้ำเจ้าของได้ กรุณาลองกดใหม่อีกครั้ง');
+
+            const nowStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
+            const pairs = [];
+            const idsToUpdate = [];
+
+            pool.forEach((gift, idx) => {
+                const receiver = receivers[idx];
+                gift.is_drawn = true;
+                idsToUpdate.push(gift.id);
+                handoverMap[gift.id] = {
+                    receiver: receiver.name,
+                    receiverId: receiver.id,
+                    at: nowStr,
+                    by: activeStaff ? activeStaff.name : 'แอดมิน'
+                };
+                drawOrder = [gift.id, ...drawOrder.filter(id => id !== gift.id)];
+                pairs.push({
+                    giftId: gift.id,
+                    giftLuckyNumber: gift.lucky_number,
+                    giftOwner: gift.name,
+                    giftOwnerYear: gift.year,
+                    receiverId: receiver.id,
+                    receiverName: receiver.name,
+                    at: nowStr
+                });
+            });
+
+            saveHandoverMap();
+            localStorage.setItem('gift_draw_order', JSON.stringify(drawOrder));
+
+            if (useSupabase) {
+                const { error } = await supabaseClient
+                    .from('gift_registrations')
+                    .update({ is_drawn: true })
+                    .in('id', idsToUpdate);
+                if (error) return showToast('อัปเดตฐานข้อมูลไม่สำเร็จ: ' + error.message);
+            } else {
+                saveToLocal();
+            }
+
+            // Broadcast all pairs to connected mobile devices
+            sendLiveBroadcast({ status: 'auto_match', pairs });
+
+            playWinFanfare();
+            fireConfetti();
+            document.getElementById('drawNumberDisplay').textContent = 'ALL!';
+            document.getElementById('drawGiftPhotoBox').classList.add('hidden');
+            document.getElementById('quickHandoverWrap').classList.add('hidden');
+            document.getElementById('drawWinnerInfo').innerHTML = `<div class="text-xl sm:text-2xl font-bold text-emerald-400">สุ่มแจกครบ ${pairs.length} คนเรียบร้อย!</div><div class="text-xs sm:text-sm text-slate-300 mt-1">ส่งผลเข้ามือถือทุกคนและบันทึกผู้รับอัตโนมัติแล้ว</div>`;
+            document.getElementById('mcAnnouncementText').innerHTML = `📣 ทุกคนเช็คผลบนมือถือได้เลย! ผู้จัดสามารถเปิดแท็บ <span class="text-amber-300">"สรุปยอด"</span> เพื่อประกาศเรียกทีละคู่ออกมามอบของขวัญให้กันได้เลยครับ`;
+            document.getElementById('mcAnnouncementBox').classList.remove('hidden');
+
+            updateDrawPool();
+            renderSummaryTab();
+            renderStaffDashboard();
+            showToast(`สุ่มแจกพร้อมกัน ${pairs.length} คู่ เรียบร้อยแล้ว!`, 'success');
+        }
+
+    </script>
+</body>
+</html>
