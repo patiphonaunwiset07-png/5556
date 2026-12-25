@@ -1,0 +1,25 @@
+body { max-width: 1300px; margin: 0 auto; }
+.admin-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--dark); color: #fff; padding: 14px 20px; border-radius: 20px; }
+.admin-top small { display: block; color: #94a3b8; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; }
+.tabs a { flex: 1; white-space: nowrap; text-align: center; padding: 9px 12px; border-radius: 12px; font-size: 14px; font-weight: 600; color: var(--muted); background: #ffffffaa; }
+.tabs a.active { background: #fff; color: var(--ink); box-shadow: 0 2px 8px #0001; }
+.login { max-width: 400px; margin: 10vh auto; }
+.pin { text-align: center; font-size: 24px; letter-spacing: 8px; }
+.code { text-transform: uppercase; margin: 0; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stats.four { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.stats .box { text-align: center; margin: 0; }
+.stats b { display: block; font-size: 28px; }
+.stats.four { margin-bottom: 20px; }
+
+/* สีประจำการ์ดสรุปยอด */
+.stats .box:nth-child(1) { background: linear-gradient(160deg, #f1f5f9, #fff); }
+.stats .box:nth-child(2) { background: linear-gradient(160deg, #d1fae5, #fff); border-color: #a7f3d0; color: #047857; }
+.stats .box:nth-child(3) { background: linear-gradient(160deg, #fef3c7, #fff); border-color: #fde68a; color: #b45309; }
+.stats .box:nth-child(4) { background: linear-gradient(160deg, #dbeafe, #fff); border-color: #bfdbfe; color: #1d4ed8; }
+.stats .box small { color: inherit; opacity: .8; font-size: 13px; }
+.bar { margin-bottom: 14px; }
+.bar i { background: linear-gradient(90deg, var(--red), #fb7185); border-radius: 99px; transition: width .5s; }
+.admin-top { background: linear-gradient(110deg, #0f172a, #312e81); }
+.tabs a.active { background: var(--red); color: #fff; box-shadow: 0 6px 16px #e11d4840; }

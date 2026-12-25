@@ -1,0 +1,69 @@
+select.auto { width: auto; margin: 0; }
+.grid-side, .grid-draw { display: grid; gap: 20px; }
+.grid-side > *, .grid-draw > * { min-width: 0; }
+@media (min-width: 900px) {
+    .grid-side { grid-template-columns: 5fr 7fr; }
+    .grid-draw { grid-template-columns: 7fr 5fr; }
+}
+.list { display: grid; gap: 8px; max-height: 65vh; overflow-y: auto; margin-top: 10px; align-content: start; }
+.item { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+.item.done { background: #ecfdf580; border-color: #a7f3d0; }
+.item .grow { min-width: 0; overflow-wrap: anywhere; }
+.green { color: var(--green); }
+.red { color: var(--red); }
+.bar { height: 10px; border-radius: 99px; background: #f1f5f9; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--red); }
+.screen { background: var(--dark); color: #fff; border-radius: 24px; padding: 28px 16px; text-align: center; margin: 12px 0; }
+.screen .number { font-size: clamp(56px, 12vw, 120px); font-weight: 800; color: #fb7185; letter-spacing: 6px; line-height: 1.2; overflow-wrap: anywhere; }
+.screen img { width: min(260px, 60%); aspect-ratio: 1; object-fit: cover; border-radius: 20px; background: #fff; }
+#winner { font-size: 22px; font-weight: 700; margin: 8px 0; }
+.announce { border: 2px solid #fbbf24; border-radius: 16px; padding: 14px; margin: 12px 0; font-size: 20px; font-weight: 700; }
+#stage:fullscreen { background: var(--dark); color: #fff; padding: 20px; overflow-y: auto; }
+#stage:fullscreen .screen { max-width: 900px; margin: 12px auto; }
+#stage:fullscreen .screen img { width: min(300px, 32vh); }
+#stage:fullscreen .controls { max-width: 900px; margin: 0 auto; }
+
+/* แผงควบคุมหน้าสุ่ม */
+.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.filters select { width: 100%; margin: 0; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tools .badge { font-size: 13px; padding: 5px 14px; }
+#drawerBox { margin-bottom: 10px; }
+.screen { padding: 22px 16px; }
+.screen p { opacity: .8; letter-spacing: 1px; }
+.screen img { width: min(230px, 60%); border: 4px solid #ffffff33; }
+.screen .number { min-height: 1.2em; }
+.announce { font-size: 17px; }
+.controls .btn { min-height: 56px; }
+.controls #start { flex-basis: 100%; font-size: 22px; }
+.controls .btn:not(#start) { flex: 1; }
+
+/* รายการ */
+.item { flex-wrap: wrap; background: #fff; transition: box-shadow .2s, transform .2s; }
+.item:hover { box-shadow: 0 6px 18px #0f172a14; transform: translateY(-1px); }
+.item .grow { flex: 1 1 170px; line-height: 1.55; }
+.item .badge { white-space: nowrap; }
+.item > .btn { margin-left: auto; }
+.item > .btn ~ .btn { margin-left: 0; }
+.list > p.hint { border: 2px dashed var(--line); border-radius: 16px; padding: 36px 12px; margin: 0; font-size: 14px; }
+.list > p.hint::before { content: '🎁'; display: block; font-size: 36px; margin-bottom: 4px; }
+
+/* วงล้อ */
+.wheel-box { position: relative; width: min(360px, 100%); margin: 6px auto 10px; }
+.wheel-box canvas { display: block; width: 100%; aspect-ratio: 1; filter: drop-shadow(0 10px 24px #0008); }
+.wheel-box::before { content: ''; position: absolute; z-index: 1; top: -6px; left: 50%; width: 38px; height: 48px; margin-left: -19px; background: linear-gradient(#fff, #fbbf24); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 0; }
+.wheel-box.tick::before { animation: wheel-tick .16s ease-out; }
+@keyframes wheel-tick { 40% { transform: rotate(-22deg); } }
+.teaser { min-height: 1.6em; font-size: 19px; font-weight: 700; color: #fbbf24; }
+#stage:fullscreen .wheel-box { width: min(560px, 56vh); }
+
+/* โปรเจกเตอร์: ย่อให้วงล้อ ตัวเลข และปุ่มสุ่มอยู่ในจอเดียว */
+#stage:fullscreen .wheel-box { width: min(520px, 42vh); }
+#stage:fullscreen .screen { padding: 12px 16px; margin: 8px auto; }
+#stage:fullscreen .screen p { margin: 0; }
+#stage:fullscreen .screen .number { font-size: clamp(44px, 10vh, 96px); }
+#stage:fullscreen .screen img { width: min(280px, 34vh); }
+#stage:fullscreen .controls .btn { min-height: 44px; }
+#stage:fullscreen .controls #start { flex-basis: auto; }
+
+.done-mark { margin-left: auto; background: #d1fae5; color: #047857; font-size: 12px; }
